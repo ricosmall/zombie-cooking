@@ -1,0 +1,158 @@
+import { tools } from '../game/catalog.js'
+import { benefit } from '../game/recipes.js'
+import { equip, buy, prepare, taste, sell } from '../game/economy.js'
+import { button, dialog, ui, hud, modal, toast, $ } from './dom.js'
+import { dayMarkup } from './kitchen.js'
+
+const tastingNotes = [
+  '清爽鲜美，汤底刚好。',
+  '鲜甜回甘，是招牌菜的味道。',
+  '辣得冒烟，拳头也硬了。',
+  '酸味不对劲，腿都软了。',
+  '嘴唇发麻，下回可要看清食材。',
+]
+
+// Transient tab, hand and ingredient selections never enter the save file.
+export function createShop(store, audio, time) {
+  let tab = 'kitchen',
+    slot = 1,
+    focused = store.state.hands[1],
+    selection = []
+  function reset() {
+    tab = 'kitchen'
+    slot = 1
+    focused = store.state.hands[1]
+    selection = []
+  }
+  function show(which = tab) {
+    const scroll = which === tab ? $('.scroll')?.scrollTop || 0 : 0
+    tab = which
+    time.preview = selection.length
+      ? { i: store.state.bag[selection[0]].id, j: store.state.bag[selection[1] ?? selection[0]].id }
+      : null
+    modal.innerHTML = ''
+    hud.hidden = true
+    ui.innerHTML = dayMarkup(store.state, tab, selection, slot, focused)
+    $('.scroll').scrollTop = scroll
+  }
+  // Return true only when the user has actually confirmed departure.
+  function handle(k, value) {
+    const i = Number(value),
+      state = store.state,
+      d = state.pot
+    switch (k) {
+      case 'kitchen':
+      case 'book':
+        return show(k)
+      case 'hand':
+        slot = i
+        focused = state.hands[i]
+        return show()
+      case 'inspect':
+        focused = i
+        show()
+        if (innerWidth <= 800) $('#model')?.parentElement.scrollIntoView({ block: 'nearest' })
+        return
+      case 'order':
+        state.contract = i
+        break
+      case 'jumpOrder': {
+        const board = $('.orders')
+        board.scrollIntoView({ block: 'nearest' })
+        board.classList.add('flash')
+        setTimeout(() => board.classList.remove('flash'), 750)
+        return
+      }
+      case 'materials':
+        return dialog(
+          '工坊手册',
+          '怎么强化装备？',
+          `<p><b class="amber">金币</b>　卖菜或完成委托。顾客点名食材可加价 50%。</p>
+        <p><b class="mint">零件</b>　沿主街约 25 / 55 / 87 米处各有补给箱，靠近自动获得 1 / 2 / 3 个零件并恢复 12 体力。每个精英另给 2 个。白天每卖 3 碗合口味的菜得 1 个。</p>
+        <p><b class="violet">工印</b>　每夜选择一张委托，达标后带回 1 或 2 枚。击败金瓜王额外获得 1 枚。夜里倒下会丢失本夜所有零件和工印。</p>
+        <p>每件装备上限 10 级，4、7、10 级自动解锁专长，7 级起需要工印。</p>${button('close', '明白了', 'main')}`,
+        )
+      case 'equip':
+        if (value === undefined) return show('equip')
+        if (!equip(state, i, slot)) return
+        if (i < 2) audio.play(i, 'all', 0.63)
+        break
+      case 'buy': {
+        const lv = state.levels[i]
+        if (!buy(state, i, slot)) return
+        toast(lv ? `${tools[i][0]} 升至 Lv.${lv + 1}` : `${tools[i][0]} 已装入${slot ? '右' : '左'}手`)
+        audio.play(8, 'all', 0.81, 0.83)
+        break
+      }
+      case 'go':
+        if (d || selection.length)
+          return dialog(
+            '夜猎准备',
+            '食材箱可以留到明天',
+            `<p>${d ? '锅里的剩菜过夜会倒掉。' : '已选食材会退回食材箱。'}确认出发？</p><div class="actions">${button('kitchen', '继续做菜')}${button('confirm', '确认出发', 'main')}</div>`,
+          )
+        return true
+      case 'confirm':
+        selection = []
+        state.pot = null
+        return true
+      case 'pick':
+        audio.play(0, 'all', 0.39, 1.26)
+        if (state.bag[i].trait === 5) {
+          state.bag.splice(i, 1)
+          selection = selection.map((j) => (j > i ? j - 1 : j))
+          toast('木质纤维已回收')
+          break
+        }
+        if (d) return
+        if (selection.includes(i)) selection = selection.filter((j) => j !== i)
+        else if (selection.length === 2) return toast('锅已满，点选中的食材撤下')
+        else selection.push(i)
+        return show()
+      case 'clear':
+        selection = []
+        return show()
+      case 'cook':
+        if (!prepare(state, selection)) return
+        selection = []
+        time.cookedAt = time.clock
+        audio.play(7)
+        break
+      case 'discard':
+        state.pot = null
+        break
+      case 'taste': {
+        const result = taste(state)
+        if (!result) return
+        if (result.first) {
+          store.save()
+          show()
+          dialog(
+            '首次试吃　/　已写入菜谱',
+            d.title,
+            `<p>${tastingNotes[d.kind]}</p>
+     <div class="summary">${benefit(d)}<br><small>下次夜猎生效。各项加成最多叠至 6 级，减益至 4 级。</small></div>${button('close', '记住了', 'main')}`,
+          )
+          audio.chime()
+          return
+        }
+        toast('吃下 ' + d.title + ' · ' + benefit(d))
+        break
+      }
+      case 'sell': {
+        const oldParts = state.parts
+        const amount = sell(state)
+        if (!amount) return
+        time.servedAt = time.clock
+        audio.play(8)
+        toast('已上菜　＋' + amount + ' 金币' + (state.parts > oldParts ? '　好评奖励 +1 零件' : ''))
+        break
+      }
+      default:
+        return
+    }
+    store.save()
+    show()
+  }
+  return { show, handle, reset }
+}
