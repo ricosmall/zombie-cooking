@@ -1,0 +1,33 @@
+#hud button {
+  padding: 7px 14px;
+  min-height: 34px;
+  font-size: 13px;
+}
+#pause {
+  position: absolute;
+  right: 2vw;
+  top: max(16px, env(safe-area-inset-top));
+}
+#pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#pad button {
+  position: absolute;
+  min-width: 54px;
+  min-height: 49px;
+  border-radius: 50%;
+  padding: 5px;
+  background: #090f16a0;
+  touch-action: none;
+}
+#pad button[data-held] {
+  bottom: 13%;
+  width: 70px;
+  height: 70px;
+  border-color: var(--amber);
+}
+#pad button:active {
+  background: #aa7537aa;
+}
