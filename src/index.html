@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>僵尸厨房 · 月光食堂</title>
+    <!--STYLES-->
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="shade"></div>
+    <canvas id="effects"></canvas>
+    <div id="hud" hidden>
+      <button id="pause" data-do="pause">Ⅱ 暂停</button>
+      <div id="pad" hidden>
+        <button data-held="0" style="left: 29%">左手</button
+        ><button data-held="1" style="right: 7%">右手</button>
+        <button data-key="KeyE" style="right: 24%; bottom: 10%">拾取</button>
+        <button data-key="KeyR" style="right: 3%; top: 23%">撤回</button>
+        <button data-key="Space" style="right: 6%; bottom: 34%">闪避</button>
+      </div>
+    </div>
+    <main id="ui">
+      <div class="title">
+        <h2>月光食堂</h2>
+        <p>正在点灯…</p>
+      </div>
+    </main>
+    <div id="modal"></div>
+    <div id="toast" role="status"></div>
+    <script>
+      if (!document.querySelector('#scene').getContext('webgl2', { alpha: false, antialias: true })) {
+        document.querySelector('#ui p').textContent =
+          '需要 WebGL 2。请在启用硬件加速的 Chrome、Edge 或 Safari 中打开此文件。'
+      }
+    </script>
+    <!--GAME-->
+  </body>
+</html>
