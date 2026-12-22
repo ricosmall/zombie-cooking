@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { cook } from '../src/game/recipes.js'
 import { ingredients, tools } from '../src/game/catalog.js'
-import { buy, equip, prepare, sell, settle, taste } from '../src/game/economy.js'
+import { buy, equip, prepare, sell, settle, taste, pack, deliver } from '../src/game/economy.js'
+import { bookings, pairs, heat, perfect, hold, rank } from '../src/game/market.js'
 import { createSaveStore, fresh } from '../src/game/save.js'
 import { Foley } from '../src/audio/bank.js'
 import { quote, MAX_LEVEL, stats } from '../src/game/forge.js'
@@ -105,7 +106,11 @@ test('采集委托有完整成长路径；专长在 4/7/10 级生效', () => {
   const s = fresh()
   for (let day = 1; day <= 7; day++) {
     const order = contracts(day)[0]
-    settle(s, { order, harvest: order.need, bag: [], kills: 0, parts: 6, bossKill: false }, false)
+    settle(
+      s,
+      { order, harvest: order.need, record: 21, bag: [], kills: 0, parts: 6, bossKill: false },
+      false,
+    )
   }
   assert.equal(s.completed, 7)
   assert.equal(s.seals, 7)
@@ -117,6 +122,88 @@ test('采集委托有完整成长路径；专长在 4/7/10 级生效', () => {
   assert.equal(stats(1, 7).burn, 18)
   assert.equal(stats(8, 10).jumps, 6)
   assert.equal(stats(9, 10).guard, 1.3)
+})
+
+test('门口速撤保留食材不领工印，采集路线只需走进市场', () => {
+  const order = contracts(1)[0]
+  const run = { order, harvest: 8, record: 10 }
+  assert(!rewards(run, false).complete)
+  run.record = 18
+  assert(rewards(run, false).complete)
+})
+
+test('守圈中断暂停计时，双线预订单只在平安回摊后兑现一次', () => {
+  const s = fresh()
+  const [leaf, hunt] = bookings(1)
+  const stall = { ...leaf, elapsed: 0, done: false }
+  assert(!hold(stall, 1, true))
+  assert(!hold(stall, 9, false))
+  assert.equal(stall.elapsed, 1)
+  assert(hold(stall, 6, true))
+  assert(!hold(stall, 6, true))
+  const run = { stalls: [stall, hunt], bag: [food(0), food(1)], kills: 0, bossKill: false }
+  settle(s, run, false)
+  assert.deepEqual(s.tickets, [true, false])
+  assert.deepEqual(pairs(s.bag, leaf), [0, 1])
+  assert(prepare(s, [1, 0]))
+  assert.equal(deliver(s, 0), 0)
+  taste(s)
+  assert.equal(deliver(s, 1), 0)
+  const amount = s.pot.price + leaf.tip
+  assert.equal(deliver(s, 0), amount)
+  assert.equal(s.stars, 1)
+  s.pot = cook(food(1), food(0))
+  assert.equal(deliver(s, 0), 0)
+  settle(s, run, true)
+  assert.deepEqual(s.tickets, [false, false])
+  assert.equal(s.stars, 1)
+})
+
+test('火候、打包占碗、技能过夜失效与牌匾等级', () => {
+  const s = fresh()
+  s.bag = [food(1, 4), food(1), food(0)]
+  assert.deepEqual(pairs(s.bag, bookings(1)[0]), [2, 1])
+  assert(!perfect(heat(0)))
+  assert(perfect(heat(0.6)))
+  prepare(s, [1, 2], heat(0.6))
+  assert.equal(s.pot.left, 3)
+  assert(!pack(s, 1))
+  taste(s)
+  assert(pack(s, 1))
+  assert(!pack(s, 2))
+  assert.equal(s.pot.left, 1)
+  assert(sell(s))
+  assert.equal(s.meal, 1)
+  settle(s, { bag: [], kills: 0, bossKill: false }, false)
+  assert.equal(s.meal, 0)
+  assert.deepEqual([0, 3, 6, 10].map(rank), [0, 1, 2, 3])
+  assert.equal(bookings(3)[1].j, 5)
+  assert.deepEqual(pairs([food(1)], { i: 1, j: 1 }), [])
+})
+
+test('慢炖加试吃效果，收汁加售价，不能靠火候救坏菜', () => {
+  const s = fresh()
+  const base = cook(food(0), food(1))
+  const fire = (level, trait = 0) => {
+    s.pot = null
+    s.bag = [food(0, trait), food(1)]
+    prepare(s, [0, 1], level)
+    return s.pot
+  }
+  assert.equal(fire(0).power, base.power + 1)
+  assert.equal(fire(0.9).price, Math.floor(base.price * 1.6))
+  assert.equal(fire(0.9).left, 2)
+  assert.equal(fire(0.9, 3).price, 0)
+  assert.equal(fire(0, 4).power, -1)
+})
+
+test('旧工坊存档补上预订字段，不动原来的锅和背包', () => {
+  const original = { ...fresh(), day: 5, plays: 4, bag: [food(0)], pot: cook(food(1), food(3)) }
+  const { tickets, route, stars, meal, ...old } = original
+  const store = createSaveStore(() => ({
+    getItem: (key) => (key === 'moonlitKitchenV3' ? JSON.stringify(old) : null),
+  }))
+  assert.deepEqual(store.state, original)
 })
 
 test('好评每三碗奖励一份零件，普通销售不推进', () => {
@@ -137,10 +224,18 @@ test('好评每三碗奖励一份零件，普通销售不推进', () => {
 })
 
 test('旧存档中的装备和食材序号保持不变', () => {
-  assert.deepEqual(tools.slice(0, 7).map(([name]) => name), [
-    '藤编篮', '松脂火把', '土豆锤', '削皮刀', '薯条长矛', '土豆球手榴弹袋', '土豆炮',
+  assert.deepEqual(
+    tools.slice(0, 7).map(([name]) => name),
+    ['藤编篮', '松脂火把', '土豆锤', '削皮刀', '薯条长矛', '土豆球手榴弹袋', '土豆炮'],
+  )
+  assert.deepEqual(ingredients.slice(0, 6), [
+    '松茸',
+    '青菜',
+    '番茄心',
+    '胡萝卜腿',
+    '茄子脑',
+    '金瓜王核',
   ])
-  assert.deepEqual(ingredients.slice(0, 6), ['松茸', '青菜', '番茄心', '胡萝卜腿', '茄子脑', '金瓜王核'])
 })
 
 test('七件装备的旧档只迁移一次，重置后不重新导入或清空偏好', () => {

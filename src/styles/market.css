@@ -1,0 +1,297 @@
+.panel.routes,
+.panel.launch {
+  width: min(31.5%, 450px);
+  justify-content: center;
+  justify-content: safe center;
+  gap: clamp(9px, 1.8vh, 18px);
+  background: linear-gradient(150deg, #193039f5, #0c171cf7 62%);
+  border-radius: 4px;
+}
+.panel.routes {
+  border-top-color: #73e0cb;
+}
+.routes > *,
+.launch > * {
+  flex-shrink: 0;
+}
+.ticket {
+  --ink: #0d6a60;
+  position: relative;
+  color: #302516;
+  padding: clamp(10px, 1.5vh, 18px) 5%;
+  letter-spacing: 0;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  border-left: 6px solid var(--ink);
+  background: repeating-linear-gradient(0deg, #f4e6c9, #fff1d8 3px);
+}
+.ticket.hunt {
+  --ink: #a73520;
+}
+.ticket .row {
+  gap: 4px;
+  padding: clamp(7px, 1.5vh, 13px) 0;
+}
+.ticket .row div {
+  margin-left: 6px;
+}
+.ticket small {
+  color: #715534;
+}
+.ticket .icon {
+  width: clamp(28px, 3vw, 46px);
+  height: auto;
+}
+.ticket .spread {
+  color: var(--ink);
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ticket .spread:last-child {
+  border-top: 1px dashed #876b49a6;
+  padding-top: 8px;
+}
+.ticket .spread:last-child b {
+  padding: 2px 6px;
+}
+.ticket.tracking .spread:last-child b {
+  background: var(--ink);
+  color: white;
+}
+.ticket.tracking {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+.ticket:hover:not(:disabled),
+.ticket:focus-visible {
+  background: #ffefd2;
+  transform: translateY(-2px);
+}
+.fame > div:nth-child(2),
+.flame > div {
+  height: 6px;
+  margin: 6px 0;
+  background: #334548;
+}
+.fame i {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+}
+.brief {
+  border-left: 3px solid #ffc471;
+  padding: 14px;
+  background: #ffffff0a;
+}
+.brief p {
+  margin-top: 6px;
+  color: #ddd6c5;
+}
+.gearLink,
+.gearLink .row {
+  padding: 5px;
+  font-size: 14px;
+}
+.gearLink .row {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gearLink .icon {
+  width: 34px;
+  height: 34px;
+}
+.panel .slip {
+  text-align: left;
+  color: #8bf3d9;
+  padding: 8px 12px;
+  background: #14463d;
+  border: 1px dashed #66deb9;
+  font-size: 14px;
+}
+.panel .slip:disabled {
+  opacity: 0.86;
+}
+.slip small {
+  color: #ece5c8;
+}
+.slip > div:last-child {
+  font-size: 13px;
+  color: #ffce6a;
+}
+.flame > div {
+  background: linear-gradient(90deg, #456066 40%, #ffbd47 40% 64%, #ac432a 64%);
+  height: 11px;
+  position: relative;
+  border-radius: 2px;
+}
+#needle {
+  position: absolute;
+  width: 5px;
+  top: -4px;
+  bottom: -4px;
+  background: #fff;
+  box-shadow: 0 0 6px #000;
+}
+.lunch button {
+  min-height: 44px;
+  padding: 6px 3px;
+  color: #7ce3eb;
+}
+.lunch button + button {
+  color: #ffa371;
+}
+.lunch small {
+  display: block;
+  font-size: 11px;
+}
+@media (max-width: 1050px), (max-height: 700px) {
+  .panel.routes,
+  .panel.launch {
+    padding: 12px;
+    gap: 10px;
+  }
+  .ticket .row {
+    padding: 5px 0;
+  }
+  .ticket h3 {
+    font-size: 15px;
+  }
+  .ticket .spread {
+    font-size: 12px;
+  }
+  .ticket .icon {
+    width: 25px;
+  }
+  .ticket {
+    padding: 9px;
+  }
+  .brief {
+    padding: 8px;
+  }
+  .gearLink,
+  .gearLink .row {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .panel:has(.lunch) {
+    gap: 6px;
+  }
+}
+@media (max-width: 850px) {
+  .panel.routes,
+  .panel.launch {
+    width: 35%;
+  }
+  .ticket .icon:nth-child(2) {
+    display: none;
+  }
+  .top .cap {
+    display: none;
+  }
+  .top button {
+    font-size: 13px;
+    padding: 4px 7px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .content:has(.launch) {
+    grid-template-rows: 28% minmax(0, 1fr);
+  }
+  .routes > .spread {
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .routes > .spread h3 {
+    white-space: nowrap;
+  }
+  .routes > .spread small {
+    font-size: 10px;
+  }
+  .launch .gearLink .row {
+    word-spacing: 5px;
+  }
+  #toast {
+    bottom: 56%;
+    padding: 7px 10px;
+  }
+  .panel.routes,
+  .panel.launch {
+    width: 100%;
+    padding: 8px;
+    gap: 9px;
+  }
+  .ticket .icon,
+  .gearLink .icon {
+    display: none;
+  }
+  .ticket {
+    padding: 6px;
+    border-left-width: 3px;
+  }
+  .ticket .row div {
+    margin-left: 0;
+  }
+  .ticket .spread,
+  .ticket small {
+    font-size: 10px;
+  }
+  .ticket .spread:last-child b {
+    padding: 1px;
+  }
+  .ticket h3 {
+    font-size: 13px;
+  }
+  .launch .spread {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .brief p,
+  .brief b {
+    font-size: 12px;
+  }
+  .panel .slip {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .top .row {
+    gap: 4px;
+  }
+}
+@media (max-height: 520px) {
+  .panel .ticket,
+  .launch button:not(.mini) {
+    width: 100%;
+  }
+  .launch > small {
+    display: block;
+  }
+  .panel.launch {
+    padding: 8px;
+  }
+  .launch .brief {
+    padding: 5px;
+  }
+  .launch .gearLink {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .launch .gearLink .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .launch .main {
+    position: sticky;
+    bottom: 0;
+    margin-bottom: 0;
+  }
+  .panel .ticket {
+    padding: 5px;
+  }
+  .ticket .row {
+    padding: 2px 0;
+  }
+}

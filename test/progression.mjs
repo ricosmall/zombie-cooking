@@ -41,7 +41,7 @@ try {
     window.messages = []
     const text = CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText = function (s, ...args) {
-      if (/格挡|冰缓|精英|委托达成|补给箱|零件/.test(s)) messages.push(s)
+      if (/格挡|冰缓|精英|委托达成|补给箱|零件|反击|已取单/.test(s)) messages.push(s)
       return text.call(this, s, ...args)
     }
     window.requestAnimationFrame = (cb) => queue.push(cb)
@@ -165,6 +165,57 @@ try {
   await step(600)
   assert.match(await p.locator('#modal').innerText(), /倒在了雨夜/)
   assert.equal((await save()).seals, 0)
+  // Two stops, one extraction. Use a late-game hammer and a previously stored
+  // ingredient to check that pantry stock also counts toward a reservation.
+  await p.evaluate((s) => {
+    localStorage.moonlitKitchenV3 = JSON.stringify({
+      ...s,
+      hands: [0, 2],
+      levels: Array(10).fill(10),
+      day: 4,
+      plays: 3,
+      stars: 7,
+      bag: [{ id: 3, trait: 0, tier: 2 }],
+    })
+  }, player)
+  await p.reload()
+  await click('start')
+  await click('plan')
+  await click('go')
+  await p.keyboard.down('Shift')
+  await p.keyboard.down('w')
+  await step(15)
+  await p.keyboard.down('a')
+  await step(26)
+  await p.keyboard.up('a')
+  await step(45)
+  await p.keyboard.up('w')
+  await p.keyboard.down('k')
+  await step(90, true)
+  await p.keyboard.down('w')
+  await p.keyboard.down('d')
+  await step(53)
+  await p.keyboard.up('d')
+  await step(68)
+  await p.keyboard.up('w')
+  await p.keyboard.up('Shift')
+  await step(150, true)
+  await p.keyboard.up('k')
+  await p.keyboard.press('r')
+  await step(45)
+  console.log(await p.locator('#modal').innerText())
+  assert.deepEqual((await save()).tickets, [true, true])
+  await click('kitchen')
+  for (const i of [1, 0]) {
+    await click('auto:' + i)
+    await click('cook')
+    await click('taste')
+    await click('close')
+    await click('deliver:' + i)
+  }
+  assert.match(await p.locator('#modal').innerText(), /南山金匾/)
+  assert.equal((await save()).stars, 10)
+  assert.deepEqual((await save()).tickets, [false, false])
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.moonlitKitchenSave3)), old)
   assert.deepEqual(errors, [])
   console.log('New weapons, boss, death and isolated saves passed.')

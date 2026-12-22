@@ -88,7 +88,7 @@ function action(raw) {
       return title()
     case 'start':
       mode = 'day'
-      return shop.show(store.state.plays ? 'kitchen' : 'equip')
+      return shop.show(store.state.plays ? 'kitchen' : 'plan')
     case 'settings':
       return options(settings, mode, store.saved, store.available)
     case 'reset':
@@ -137,6 +137,7 @@ function frame(now) {
     world.beginFrame(mode)
     if (mode === 'hunt') session.update(dt)
     if (mode === 'day') {
+      shop.tick()
       const speech = $('.speech')
       if (speech) speech.style.visibility = time.clock - time.servedAt < 1 ? 'hidden' : 'visible'
     }

@@ -4,6 +4,7 @@ import { monster, pose } from '../characters/rig.js'
 import { dayScene } from './day.js'
 import { nightScene } from './night.js'
 import { guest } from '../game/economy.js'
+import { rank } from '../game/market.js'
 import { showcase } from './showcase.js'
 export function createWorld(scene, fx, settings) {
   const preview = showcase()
@@ -56,7 +57,7 @@ export function createWorld(scene, fx, settings) {
     ctx.clearRect(0, 0, innerWidth, innerHeight)
     if (mode === 'hunt') lens(camera.aspect < 0.8 ? 82 : 69)
   }
-  function draw(mode, state, { clock, cookedAt, servedAt, preview: chosen }) {
+  function draw(mode, state, { clock, cookedAt, servedAt, servedGuest, preview: chosen }) {
     const narrow = camera.aspect < 0.8
     intro.visible = mode === 'title'
     if (mode === 'title') {
@@ -85,10 +86,14 @@ export function createWorld(scene, fx, settings) {
       camera.lookAt(0, narrow ? 0.73 : 1.675, 0)
       const elapsed = clock - servedAt,
         serving = elapsed < 1
+      const level = rank(state.stars)
+      day.plaques.forEach((plaque, i) => {
+        plaque.visible = i === level
+      })
       day.animate(clock, state.pot || chosen, clock - cookedAt, elapsed)
       day.guests.forEach((m, i) => {
         const count = day.guests.length
-        m.visible = i === (guest(state) + (serving ? count - 1 : 0)) % count
+        m.visible = i === (serving ? servedGuest % count : guest(state))
         m.position.y = 0.061 + 0.021 * Math.sin(clock * 2)
         m.rotation.z = 0.017 * Math.sin(clock * 1.5)
         m.position.x = serving ? 0 : Math.max(0, 1.27 - elapsed) * 4

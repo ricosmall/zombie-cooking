@@ -14,6 +14,10 @@ export function fresh() {
     parts: 0,
     seals: 0,
     contract: 0,
+    stars: 0,
+    tickets: [false, false],
+    meal: 0,
+    route: 0,
     completed: 0,
     favorites: 0,
     record: 0,
@@ -63,7 +67,7 @@ export function createSaveStore(storage = () => window.localStorage) {
     Array.isArray(stored?.bag) && stored?.levels?.length === tools.length && stored.hands?.length === 2
   return {
     settings,
-    state: valid ? stored : fresh(),
+    state: valid ? { ...fresh(), ...stored } : fresh(),
     saved: valid,
     get available() {
       return available

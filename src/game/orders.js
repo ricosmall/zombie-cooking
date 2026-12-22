@@ -20,6 +20,7 @@ export function contracts(day) {
       name: '当季鲜采',
       action: '收集食材',
       key: 'harvest',
+      depth: 18,
       need: 4 + stage,
       coins: 25,
       parts: 1,
@@ -46,7 +47,12 @@ export function contracts(day) {
 export function progress(run) {
   const q = run.order
   const n = Math.min(Number(run[q.key]) || 0, q.need)
-  return { n, complete: n >= q.need, text: `${q.action} ${n}/${q.need}` }
+  const shallow = q.depth && !(run.record >= q.depth)
+  return {
+    n,
+    complete: n >= q.need && !shallow,
+    text: `${q.action} ${n}/${q.need}${shallow ? ` · 深入 ${q.depth}m` : ''}`,
+  }
 }
 export function rewards(run, dead) {
   const complete = !!run.order && progress(run).complete && !dead

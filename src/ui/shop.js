@@ -1,6 +1,7 @@
 import { tools } from '../game/catalog.js'
 import { benefit } from '../game/recipes.js'
-import { equip, buy, prepare, taste, sell } from '../game/economy.js'
+import { equip, buy, prepare, taste, sell, pack, deliver } from '../game/economy.js'
+import { bookings, pairs, heat, perfect, meals, signs, awards, rank } from '../game/market.js'
 import { button, dialog, ui, hud, modal, toast, $ } from './dom.js'
 import { dayMarkup } from './kitchen.js'
 
@@ -34,6 +35,16 @@ export function createShop(store, audio, time) {
     hud.hidden = true
     ui.innerHTML = dayMarkup(store.state, tab, selection, slot, focused)
     $('.scroll').scrollTop = scroll
+    time.heatStart = time.clock
+  }
+  function tick() {
+    const needle = $('#needle')
+    if (!needle) return
+    const value = heat(time.clock - time.heatStart)
+    needle.style.left = value * 100 + '%'
+    const fire = $('[data-do="cook"]')
+    const label = perfect(value) ? '开火 · 多一碗' : value < 0.4 ? '慢炖 · 效果 +1' : '收汁 · 售价 +60%'
+    if (fire.textContent !== label) fire.textContent = label
   }
   // Return true only when the user has actually confirmed departure.
   function handle(k, value) {
@@ -43,7 +54,15 @@ export function createShop(store, audio, time) {
     switch (k) {
       case 'kitchen':
       case 'book':
+      case 'plan':
         return show(k)
+      case 'track':
+        state.route = i
+        break
+      case 'auto':
+        if (!state.tickets[i] || d) return
+        selection = pairs(state.bag, bookings(state.day - 1)[i])
+        return show()
       case 'hand':
         slot = i
         focused = state.hands[i]
@@ -85,11 +104,11 @@ export function createShop(store, audio, time) {
         break
       }
       case 'go':
-        if (d || selection.length)
+        if (d || selection.length || state.tickets.some(Boolean))
           return dialog(
             '夜猎准备',
             '食材箱可以留到明天',
-            `<p>${d ? '锅里的剩菜过夜会倒掉。' : '已选食材会退回食材箱。'}确认出发？</p><div class="actions">${button('kitchen', '继续做菜')}${button('confirm', '确认出发', 'main')}</div>`,
+            `<p>${state.tickets.some(Boolean) ? '未交付的预订将过期。' : ''}${d ? '锅里的剩菜过夜会倒掉。' : selection.length ? '已选食材会退回食材箱。' : ''}确认出发？</p><div class="actions">${button('kitchen', '继续做菜')}${button('confirm', '确认出发', 'main')}</div>`,
           )
         return true
       case 'confirm':
@@ -113,7 +132,11 @@ export function createShop(store, audio, time) {
         selection = []
         return show()
       case 'cook':
-        if (!prepare(state, selection)) return
+        if (!prepare(state, selection, heat(time.clock - time.heatStart))) return
+        if (state.pot.left === 3) {
+          toast('火候正好！多盛一碗')
+          audio.chime()
+        }
         selection = []
         time.cookedAt = time.clock
         audio.play(7)
@@ -121,6 +144,31 @@ export function createShop(store, audio, time) {
       case 'discard':
         state.pot = null
         break
+      case 'pack':
+        if (!pack(state, i)) return
+        audio.play(0)
+        toast(`打包${meals[i].name} · 下夜按 Q ${meals[i].text}`)
+        break
+      case 'deliver': {
+        const before = rank(state.stars)
+        const amount = deliver(state, i)
+        if (!amount) return
+        const level = rank(state.stars)
+        time.servedAt = time.clock
+        time.servedGuest = state.guest
+        audio.chime()
+        store.save()
+        show()
+        const receipt = `预订送达 · ＋${amount} 金币　口碑 ★ ${state.stars}`
+        if (level === before) return toast(receipt)
+        return dialog(
+          receipt,
+          signs[level],
+          `<p>${awards[level]}。</p>
+          ${level === 3 ? `<p>你用 ${state.plays} 夜赢得了南山金匾！夜市常开，继续挑战御宴与全菜谱。</p>` : ''}
+          ${button('close', '继续营业', 'main')}`,
+        )
+      }
       case 'taste': {
         const result = taste(state)
         if (!result) return
@@ -144,6 +192,7 @@ export function createShop(store, audio, time) {
         const amount = sell(state)
         if (!amount) return
         time.servedAt = time.clock
+        time.servedGuest = state.guest - 1
         audio.play(8)
         toast('已上菜　＋' + amount + ' 金币' + (state.parts > oldParts ? '　好评奖励 +1 零件' : ''))
         break
@@ -154,5 +203,5 @@ export function createShop(store, audio, time) {
     store.save()
     show()
   }
-  return { show, handle, reset }
+  return { show, handle, reset, tick }
 }

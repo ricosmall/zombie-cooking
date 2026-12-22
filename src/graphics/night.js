@@ -127,7 +127,7 @@ export function nightScene() {
   road(scene)
   stall(scene)
   const g = group(scene)
-  const ads = ['深夜市场', '식당', '生鲜蔬果', '노래방', '热汤', '泡菜', '南山商店', '포차']
+  const ads = ['深夜市场', '老街烧烤', '生鲜蔬果', '夜来香', '热汤', '泡菜', '南山商店', '大排档']
   for (let s of [-1, 1]) {
     for (let i = 0; i < 16; i++) {
       let z = 6 - i * 7.62,

@@ -58,7 +58,7 @@ export function workshop(state, slot, id, bonus) {
         button(
           'order:' + i,
           `<div><div class="spread"><b>${job.name}</b><span>${contract === i ? '✓ 已接取' : '选择'}</span></div>
-     <p>${job.action} × ${job.need}</p><small>${job.coins} 金币　${job.parts} 零件　${job.seals} 工印</small></div>`,
+     <p>${job.action} × ${job.need}${job.depth ? ` · 深入 ${job.depth}m` : ''}</p><small>${job.coins} 金币　${job.parts} 零件　${job.seals} 工印</small></div>`,
           i === contract ? 'chosen' : '',
         ),
       )

@@ -1,4 +1,6 @@
 import { clamp, dir } from './space.js'
+import { useMeal } from './market.js'
+import { counter } from './counter.js'
 const { PI } = Math
 export function release(run) {
   run.keys = {}
@@ -16,13 +18,16 @@ export function lock(run) {
 export function press(run, code) {
   run.keys[code] = true
   if (code === 'Space' && run.dash <= 0) {
+    run.extract = 0
     run.dash = 1.5
     run.step = 0.186
     run.dashDir.copy(run.move())
     if (run.dashDir.lengthSq() < 0.01) run.dashDir = dir(run.yaw + PI)
     run.invul = Math.max(0.31, run.invul)
     run.sound(176, 0.19, 0.12, 'triangle', 57)
+    counter(run)
   }
+  if (code === 'KeyQ') useMeal(run)
   if (code === 'KeyR') {
     run.extract = run.extract ? 0 : 1.75
     if (run.extract) run.sound(343, 0.17)

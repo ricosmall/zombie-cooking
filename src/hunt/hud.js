@@ -1,5 +1,8 @@
 import { tools } from '../game/catalog.js'
 import { progress } from '../game/orders.js'
+import { meals } from '../game/market.js'
+import { goal } from './market.js'
+import { inDanger } from './counter.js'
 import { V } from '../graphics/primitives.js'
 import { range, clamp } from './space.js'
 const { min, floor, PI } = Math
@@ -60,6 +63,8 @@ export function drawHud(run, dt, dist) {
     if (a.elite || a.hp < a.maxHp || a.wind > 0 || range(a.p, run.pos) < 9) {
       bar(v[0] - 31, v[1], 62, a.hp / a.maxHp, a.slow > 0 ? '#75ebff' : a.elite ? '#da8fff' : red)
       if (a.wind > 0) text('！', v[0], v[1] - 6, 23, red)
+      else if (a.id === run.stalls[1].j && !run.bag.some((item) => item.id === a.id))
+        text(a.elite ? '预订 · 精英' : '预订食材', v[0], v[1] - 5, small, amber)
       else if (a.elite || a.slow > 0)
         text(a.slow > 0 ? '冰缓' : '精英', v[0], v[1] - 5, small, a.slow > 0 ? '#75ebff' : '#da8fff')
     }
@@ -91,23 +96,44 @@ export function drawHud(run, dt, dist) {
     run.risk > 3 ? red : amber,
     'left',
   )
-  if (!compact || w > 570) {
+  const tracked = goal(run)
+  const narrow = w < 570
+  const navX = narrow ? w - 99 : x
+  const navY = narrow ? 81 : compact ? 27 : 36
+  const navWidth = narrow ? 168 : 220
+  const current = tracked?.stall
+  const held = run.stalls.filter((s) => s.done).length
+  const navColor = tracked?.color ?? amber
+  c.fillStyle = '#071419df'
+  c.fillRect(navX - navWidth / 2, navY - 21, navWidth, 34)
+  if (tracked?.p && !current?.inside) {
+    const p = tracked.p
     c.save()
+    c.translate(navX - navWidth / 2 + 21, navY - 4)
+    c.rotate(Math.atan2(p.x - run.pos.x, run.pos.z - p.z) - run.yaw)
+    c.fillStyle = navColor
     c.beginPath()
-    c.rect(x - min(w * 0.182, 195), 0, min(w * 0.364, 390), 60)
-    c.clip()
-    for (let i = -5; i <= 5; i++) {
-      let n = Math.round((run.yaw * 4) / PI) + i,
-        xx = x + ((n * PI) / 4 - run.yaw) * 103
-      text(['北', '东北', '东', '东南', '南', '西南', '西', '西北'][((n % 8) + 8) % 8], xx, 26, 13)
-      for (let j = 0; j < 6; j++) {
-        c.fillStyle = '#ffffff9f'
-        c.fillRect(xx + j * 13.48, 32, 1, j === 0 ? 9 : 4)
-      }
-    }
+    c.moveTo(0, -11)
+    c.lineTo(8, 8)
+    c.lineTo(0, 4)
+    c.lineTo(-8, 8)
+    c.fill()
     c.restore()
-    text('▲', x, 51, 12, amber)
   }
+  const hint = current?.inside
+    ? `守住 ${current.name}　${Math.max(0, current.seconds - current.elapsed).toFixed(1)}s`
+    : tracked
+      ? `${tracked.name}${tracked.p ? `　${Math.ceil(range(tracked.p, run.pos))}m` : ''}`
+      : '双单到手 · 撤回'
+  text(hint, navX + (current?.inside ? 0 : 6), navY + 1, compact ? 13 : 16, navColor)
+  bar(
+    navX - navWidth / 2,
+    navY + 9,
+    navWidth,
+    current?.elapsed ? current.elapsed / current.seconds : 1,
+    navColor,
+    3,
+  )
   const boss = run.boss
   const mission = progress(run)
   text(
@@ -118,28 +144,38 @@ export function drawHud(run, dt, dist) {
     mission.complete ? '#a4ffc0' : cream,
     'left',
   )
-  text(`零件 ${run.parts}　箱 ${run.opened}/3`, margin, top + 64, small, '#79e3da', 'left')
+  text(
+    `预订 ${held}/2　零件 ${run.parts}　箱 ${run.opened}/3`,
+    margin,
+    top + 64,
+    small,
+    '#79e3da',
+    'left',
+  )
   const cache = run.caches.find((b) => !b.open)
   if (cache) {
     const p = cache.model.position
     let pos = screen(p.clone().add(V(0, 1.61, 0)))
     const distance = range(p, run.pos)
-    if (pos && pos[0] > 46 && pos[0] < w - 46 && distance < 39) {
+    if (!narrow && pos && pos[0] > 46 && pos[0] < w - 46 && distance < 39 && !current?.inside) {
       const cx = pos[0],
-        cy = Math.max(92, Math.min(pos[1] - 45, h * 0.28))
+        cy = Math.max(113, Math.min(pos[1] - 45, h * 0.28))
       c.fillStyle = '#071719cc'
       c.fillRect(cx - 46, cy - 16, 92, 22)
       text('补给箱 ' + Math.ceil(distance) + 'm', cx, cy, 12, '#90ffee')
       text('◆', cx, cy + 20, 12, '#61ebdf')
     }
   }
-  if (run.guard > 0) text(`格挡 ${run.guard.toFixed(1)}s`, x, y - 42, 14, amber)
+  if (run.guard > 0) text(`格挡 ${run.guard.toFixed(1)}s`, x, y - 29, 13, amber)
+  if (run.rush > 0) text(`反击 ×2　${run.rush.toFixed(1)}s`, x, y + 38, 15, amber)
   if (boss && boss.hp > 0) {
-    let width = min(330, w * 0.56)
-    text('金 瓜 王', x, 69, 16, amber)
-    bar(x - width / 2, 76, width, boss.hp / boss.maxHp, red, 7)
+    let width = min(310, w * 0.39)
+    const by = narrow ? 120 : 70
+    text('金 瓜 王', navX, by, 16, amber)
+    bar(navX - width / 2, by + 6, width, boss.hp / boss.maxHp, red, 7)
   }
   const gy = h - (run.touch ? 13 : margin)
+  if (run.meal && !run.touch) text(`Q  ${meals[run.meal].name}`, margin, gy - 47, 14, '#a1f7dd', 'left')
   text(
     `＋ ${Math.ceil(run.hp)} / ${run.maxHp}`,
     margin,
@@ -224,18 +260,54 @@ export function drawHud(run, dt, dist) {
       rising ? red : cream,
     )
   }
-  if (t < 8 && !run.extract) {
+  const threat = run.enemies
+    .filter((a) => a.wind > 0 && inDanger(run, a))
+    .sort((a, b) => a.wind - b.wind)[0]
+  if (threat) {
+    const ready = threat.wind <= 0.35 && run.dash <= 0
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan2(threat.p.x - run.pos.x, run.pos.z - threat.p.z) - run.yaw)
+    c.strokeStyle = ready ? '#fff1ac' : red
+    c.lineWidth = 5
+    c.beginPath()
+    c.arc(0, 0, 53, -2.27, -0.87)
+    c.stroke()
+    c.restore()
+    text(
+      ready
+        ? run.touch
+          ? '闪避反击！'
+          : '空格 · 反击！'
+        : threat.target
+          ? threat.id === 3
+            ? '冲撞'
+            : '毒爆'
+          : '来袭',
+      x,
+      y - 72,
+      compact ? 13 : 17,
+      ready ? '#fff1ac' : red,
+    )
+  }
+  if ((t < 8 || held) && !run.extract && !current?.inside && !threat) {
     const onboarding = run.touch
-      ? '左侧移动 · 右侧瞄准 · 靠近采集'
-      : `WASD 移动　${document.pointerLockElement ? '鼠标' : '拖动'}转向　左右键攻击　靠近采集　R 撤回`
-    const prompt = t < 3 && run.state.day % 3 === 0 ? '首领出现 · 金瓜王' : onboarding
+      ? '左移右瞄 · 跟随箭头进圈'
+      : `WASD 移动　${document.pointerLockElement ? '鼠标' : '拖动'}转向　左右键攻击　跟随箭头守圈`
+    const prompt = tracked?.missing
+      ? `食材未齐 · ${tracked.name}再撤`
+      : held
+        ? `${held} 单在手 · ${run.touch ? '' : 'R '}撤回${held < 2 ? ' 或继续抢鲜' : ''}`
+        : onboarding
     let span = (compact ? 11 : 15) * prompt.length + 8
     c.fillStyle = '#091013ac'
-    c.fillRect(x - span / 2, h * 0.732 - 21, span, 32)
-    text(prompt, x, h * 0.732, compact ? 11 : 15, amber)
+    const py = h * (compact ? 0.69 : 0.76)
+    c.fillRect(x - span / 2, py - 21, span, 32)
+    text(prompt, x, py, compact ? 11 : 15, amber)
   }
   run.feed.forEach((f, i) => {
-    if (f.until > t) text(f.text, margin, top + 91 + i * 21, small, f.color, 'left')
+    if (f.until > t && (!compact || i < 2))
+      text(f.text, margin, top + 91 + i * 21, small, f.color, 'left')
   })
   for (let p of run.touches.values())
     if (p.kind === 'move') {

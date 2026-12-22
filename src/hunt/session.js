@@ -9,6 +9,8 @@ import { clamp, dir, range, stickToStreet } from './space.js'
 import { drawHud } from './hud.js'
 import { ring, piece, waveFX, spray, ragdoll, updateEffects } from './effects.js'
 import { fire, projectile, updateProjectiles } from './weapons.js'
+import { windUp, strike } from './counter.js'
+import { lightStalls, updateStalls } from './market.js'
 import * as input from './input.js'
 const { sin, PI, hypot, random: r, min, max, floor } = Math
 export class Hunt {
@@ -48,6 +50,7 @@ export class Hunt {
     this.hitNums = []
     this.bossKill = false
     this.wave = 0
+    this.rush = 0
     this.touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
     document.querySelector('#pad').hidden = !this.touch
     const { hands, buffs, day } = this.state
@@ -56,6 +59,7 @@ export class Hunt {
     this.cap = this.basket ? this.stats[0].cap : 8
     this.order = contracts(day)[this.state.contract]
     this.weather = forecast(day)
+    lightStalls(this)
     this.world.scene.fog.color.set(this.weather.tint)
     this.world.scene.fog.density = this.weather.fog
     this.world.rain.material.opacity = this.weather.cacheBonus ? 0.42 : 0.2
@@ -137,15 +141,26 @@ export class Hunt {
     if (manual && !targets.length) this.note('附近没有可拾取的食材')
     for (let d of targets) {
       const full = this.bag.length >= this.cap
-      if (full && !d.boss && !manual) continue
+      const requested = d.id === this.stalls[1].j
+      const needed = this.stalls.reduce((n, s) => n + Number(s.i === d.id) + Number(s.j === d.id), 0)
+      const missing = full && needed > this.bag.filter((v) => v.id === d.id && v.trait < 3).length
+      if (full && !d.boss && !manual && !missing) continue
       const bonus =
-        d.id <= 1 ? (this.basket && this.state.levels[0] >= 7 ? 1.5 : 0) + (this.weather.forage || 0) : 0
+        d.id <= 1
+          ? (this.basket && this.state.levels[0] >= 7 ? 1.5 : 0) + (this.weather.forage || 0)
+          : 0
       let a = (d.roll ??= ingredient(d.id, this.risk + this.state.buffs[3] * 0.69 + bonus, d.boss))
-      if (d.starter && a.trait > 2) a.trait = 0
+      if ((d.starter || requested) && a.trait > 2) a.trait = 0
       if (full) {
-        const rank = (v) => (v.id === 5 ? 6 : v.trait === 5 ? -1 : v.tier)
+        const reserve = new Set()
+        for (const stall of this.stalls)
+          for (const id of [stall.i, stall.j]) {
+            const item = this.bag.find((v) => v.id === id && v.trait < 3 && !reserve.has(v))
+            if (item) reserve.add(item)
+          }
+        const rank = (v) => (reserve.has(v) ? 9 : v.id === 5 ? 6 : v.trait >= 3 ? -1 : v.tier)
         const worst = min(...this.bag.map(rank))
-        if (rank(a) <= worst) {
+        if ((!missing || a.trait >= 3) && rank(a) <= worst) {
           if (manual) this.note('没有更稀有的食材')
           continue
         }
@@ -153,7 +168,7 @@ export class Hunt {
           this.bag.findIndex((v) => rank(v) === worst),
           1,
         )
-        this.note('已换下最低稀有度食材')
+        this.note(missing ? '已换入预订食材' : '已保留预订食材，替换余料')
       }
       this.bag.push(a)
       this.harvest++
@@ -197,6 +212,7 @@ export class Hunt {
       push: V(),
       shadow: shadow(this.root, p.x, p.z, size * 2.34),
       ranged: 3,
+      skill: this.time < 1 ? 3.2 : 1.5,
     }
     if (boss) this.boss = a
     this.enemies.push(a)
@@ -216,7 +232,7 @@ export class Hunt {
   }
   chase(a, dt) {
     a.slow -= dt
-    if (a.slow > 0) dt *= a.boss ? 0.72 : 0.35
+    if (a.slow > 0 && a.wind <= 0) dt *= a.boss ? 0.72 : 0.35
     let delta = this.pos.clone().sub(a.p),
       dist = delta.length(),
       toward = delta.normalize()
@@ -224,14 +240,17 @@ export class Hunt {
     a.cool -= dt
     a.clock += dt * (4.2 + 0.38 * a.id)
     a.ranged -= dt
+    a.skill -= dt
     a.p.addScaledVector(a.push, dt)
     a.push.multiplyScalar(Math.exp(-7 * dt))
     a.m.rotation.y = Math.atan2(toward.x, toward.z)
     const reach = a.boss ? 3.55 : 1.79 * a.size
     if (a.wind > 0) {
       a.wind -= dt
+      if (a.pulse) a.pulse.scale.setScalar(2.35 * (1 - a.wind / 1.19))
       if (a.wind <= 0) {
-        if (dist < reach + 0.45)
+        if (a.target) strike(this, a)
+        else if (dist < reach + 0.45)
           this.hurtPlayer(Math.ceil((a.boss ? 28 : 8 + a.id) * (1 + 0.1 * this.risk)), a.p)
         a.cool = a.boss ? 1.56 : 1.1
         if (a.boss) waveFX(this, a.p, 4.4, 0xff6b26)
@@ -259,13 +278,15 @@ export class Hunt {
             projectile(this, origin, spread.multiplyScalar(8.9), -1, 16)
           }
       }
-      if (back || dist > reach * 0.81) {
+      if (!back && a.skill <= 0 && dist > 3 && dist < 8.5 && (a.id === 3 || a.id === 4)) {
+        windUp(this, a, toward, dist)
+      } else if (back || dist > reach * 0.81) {
         let speed =
           (a.boss ? 2.04 : a.id === 3 ? 2.1 : a.id === 4 ? 1.22 : 1.45) * (1 + 0.122 * this.risk)
         a.p.addScaledVector(toward, (back ? -2.41 : speed * (this.weather.speed || 1)) * dt)
       }
       if (!back && dist < reach && a.cool <= 0) {
-        a.wind = a.boss ? 0.86 : 0.481
+        a.wind = a.boss ? 0.86 : 0.62
         a.alert = ring(this.root, a.p, reach + 0.45, 0xff573a)
       }
     }
@@ -275,7 +296,8 @@ export class Hunt {
           gap = (a.size + b.size) * 0.43 - d.length()
         if (gap > 0) a.p.addScaledVector(d.normalize(), gap * min(0.48, dt * 8))
       }
-    if (dist < a.size * 0.86) a.p.addScaledVector(toward, dist - a.size * 0.86)
+    const spacing = a.size * 1.21
+    if (dist < spacing) a.p.addScaledVector(toward, dist - spacing)
     stickToStreet(a.p)
     a.shadow.position.set(a.p.x, 0.014, a.p.z)
     pose(a.m, a.clock, a.wind > 0 ? -0.44 : a.cool > 1 ? 0.42 : 0, max(0, a.stun * 4.8))
@@ -285,6 +307,8 @@ export class Hunt {
     a.stun = a.boss ? 0.065 : 0.18
     if (!a.boss) {
       a.wind = 0
+      if (a.target) a.skill = 2
+      a.target = a.pulse = null
       a.alert?.removeFromParent()
     }
     a.push.addScaledVector(force, a.boss ? 0.19 : 1)
@@ -333,6 +357,7 @@ export class Hunt {
       dt *= 0.15
     }
     this.time += dt
+    this.rush -= dt
     this.guard -= dt
     let t = this.time,
       k = this.keys
@@ -396,7 +421,8 @@ export class Hunt {
           spray(this, a.p, 0xff9343, 5, 3)
         }
     }
-    this.collect(this.basket ? this.stats[0].radius : 1.097)
+    updateStalls(this, dt)
+    this.collect(this.basket ? this.stats[0].radius : 1.28)
     if (!this.fulfilled && progress(this).complete) {
       this.fulfilled = true
       this.note('委托达成 · 安全撤回领取奖励', '#a4f5c2')

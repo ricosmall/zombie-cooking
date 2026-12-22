@@ -67,7 +67,7 @@ function special(run, id, h, power, stats, level, f) {
   start.y = 1.28
   run.play(id + 3)
   if (id === 9) {
-    run.guard = guard
+    run.guard = Math.max(run.guard, guard)
     run.invul = Math.max(run.invul, guard)
     waveFX(run, run.pos, reach, 0xffcf59)
     if (targets.length && level >= 7) run.hp = min(run.maxHp, run.hp + 5)
@@ -119,7 +119,7 @@ export function fire(run, h) {
   }
   const { damage, cd, reach, arc } = run.stats[id],
     level = run.state.levels[id]
-  const power = Math.round(damage * (1 + run.state.buffs[1] * 0.12))
+  const power = Math.round(damage * (1 + run.state.buffs[1] * 0.12) * (run.rush > 0 ? 2 : 1))
   run.cd[h] = cd
   run.swing[h] = 1
   const f = dir(run.yaw)
