@@ -4,6 +4,7 @@ import { chase } from './hunt.js'
 import { kitchen } from './kitchen.js'
 import { clamp, rad, grad, rect } from './paint.js'
 import { createAudio } from '../audio/index.js'
+import { ready } from './plates.js'
 
 const get = (id) => document.getElementById(id)
 const canvas = document.querySelector('canvas')
@@ -11,15 +12,8 @@ const g = canvas.getContext('2d', { alpha: false })
 const message = document.querySelector('output')
 const settings = { volume: 0.45 }
 const audio = createAudio(settings)
-let actor
-try {
-  actor = cast()
-} catch (error) {
-  message.textContent = '请在支持 WebGL 2 的浏览器中开启硬件加速后重试。'
-  throw error
-}
-const alley = chase()
-const table = kitchen()
+const actor = cast()
+let alley, table
 let scale,
   state,
   clock = 0,
@@ -66,7 +60,6 @@ function restart(night) {
   get('kitchen').classList.toggle('active', !night)
   audio.stop()
 }
-restart(true)
 function hint(text, act, left = '', right = '') {
   const labels = { left, act, right, info: text, sound: settings.volume ? '音效 开' : '音效 关' }
   for (const [id, label] of Object.entries(labels)) {
@@ -133,6 +126,7 @@ function controls() {
   }
 }
 function action(which) {
+  if (!state) return
   audio.unlock()
   const s = state
   if (which === 'hide') return document.body.classList.toggle('clean')
@@ -213,6 +207,7 @@ addEventListener('keydown', (e) => {
   action(keys[e.code])
 })
 canvas.addEventListener('pointerdown', (e) => {
+  if (!state) return
   if (e.clientY < 75 && document.body.classList.contains('clean')) return action('hide')
   const x = ((e.clientX / innerWidth - 0.5) * canvas.width) / scale + 800
   if (state.stage === 'garnish') return action(x < 800 ? 'left' : 'right')
@@ -288,4 +283,15 @@ function frame(now) {
   message.hidden = true
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+ready
+  .then(() => {
+    alley = chase()
+    table = kitchen()
+    restart(true)
+    last = performance.now()
+    requestAnimationFrame(frame)
+  })
+  .catch((error) => {
+    message.textContent = '场景未能解码，请用新版浏览器重新打开。'
+    console.error(error)
+  })

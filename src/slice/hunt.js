@@ -1,4 +1,5 @@
 import { district } from './district.js'
+import { plates } from './plates.js'
 import {
   PI,
   tau,
@@ -9,7 +10,6 @@ import {
   clamp,
   abs,
   rect,
-  grad,
   rad,
   line,
   oval,
@@ -22,32 +22,8 @@ import {
 export function heart(g, x, y, size, a = 0) {
   local(g, x, y, size, a, () => {
     glow(g, 0, 0, 176, 147, '#ff3f16', 0.35)
-    const shape = 'M0 -43 C-67 -105 -135 -8 -6 79 Q0 84 6 79 C141 -19 54 -106 0 -43'
-    path(g, '#5d131d', shape, 7)
-    path(g, rad(g, -25, -38, 99, '#ffae54', '#ff351e', '#c10c18', '#650e24'), shape)
-    path(g, '#ffb04e', 'M-63 -9 Q-59 34 0 78 Q47 46 60 8', 4)
-    path(g, '#ff7044', 'M-45 -33 Q-10 -25 0 59 Q14 -26 44 -39 Q1 -15 -45 -33')
-    for (const k of [-1, 1])
-      for (let i = 0; i < 6; i++) {
-        const angle = i * 0.89
-        oval(
-          g,
-          '#ffda79',
-          k * (29 + 11 * sin(angle)),
-          -1 + 24 * cos(angle),
-          3,
-          6,
-          k * 0.64 * cos(angle),
-        )
-      }
-    for (let j = -2; j <= 2; j++)
-      local(g, 0, -44, 1, j * 1.35, () => {
-        path(g, grad(g, 0, -41, 0, 1, '#bcdc45', '#176335'), 'M0 0 Q-19 -21 3 -42 Q23 -8 0 0')
-        line(g, '#c0e959', 2, 0, -1, 2, -33)
-      })
-    oval(g, '#fff1ac', -42, -38, 15, 6, -0.68)
-    oval(g, '#fff', -55, -24, 4)
-    oval(g, '#ffcb70', 40, -36, 10, 4, 0.5)
+    g.drawImage(plates.heart, -88, -85, 176, 170)
+    glow(g, -34, -34, 26, 18, '#ffecce', 0.52)
   })
 }
 
@@ -82,20 +58,25 @@ export function chase() {
     const away = state.started ? (state.lane - pan) * (1 - windup) : 0
     const depth = clamp(abs(away))
     const size =
-      (576 + 12 * sin(2 * t) - hit * 110 + 210 * lunge + 58 * abs(pan) - depth * 237) * (1 - fall)
+      (629 + 12 * sin(2 * t) - hit * 110 + 175 * lunge + 58 * abs(pan) - depth * 237) * (1 - fall)
     const ax =
-      800 + sin(t * 1.95) * 58 + pan * 101 + sin(5 * t) * hit * 77 - evade * 88 + 290 * Math.tanh(away)
-    const base = 718 + 45 * lunge + abs(sin(6 * t)) * 7 - 92 * hit - depth * 114
+      800 +
+      sin(t * 1.95) * 58 +
+      pan * 101 +
+      sin(5 * t) * hit * 77 -
+      evade * 88 +
+      290 * Math.tanh(away)
+    const base = 746 + 45 * lunge + abs(sin(6 * t)) * 7 - 92 * hit - depth * 114
     state.enemy = { x: ax, y: base - size * 0.44, s: size }
     const zoom = 1 + abs(pan) * 0.32 + 0.065 * lunge + 0.018 * sin(t * 0.75)
     g.save()
     g.translate(800 + sin(t * 103) * hit * 11, 448 + hit * 6 * cos(t * 81))
     g.scale(zoom, zoom)
-    const travel = g.canvas.width < g.canvas.height ? 401 : 183
+    const travel = g.canvas.width < g.canvas.height ? 401 : 193
     g.translate(-800 - pan * travel - evade * 33, -447 + sin(2 * t) * 5)
-    g.drawImage(set, -160, -90)
+    set(g, t)
     for (let i = 0; i < 6; i++) {
-      g.globalAlpha = 0.32 + 0.07 * sin(2 * t + i)
+      g.globalAlpha = 0.16 + 0.04 * sin(2 * t + i)
       g.drawImage(fog, 245 * i + 104 * sin(t * 0.31 + i) - 167, 427 + (i % 3) * 47, 706, 123)
     }
     g.globalAlpha = 1
@@ -104,12 +85,12 @@ export function chase() {
     for (let j = 0; j < dust.length; j++) {
       const d = dust[j],
         u = (t * (0.65 + d.z) + d.z * 11) % 1
-      const y = 560 + d.y * 0.56
+      const y = 696 + d.y * 0.34
       g.strokeStyle = j % 3 ? '#a4eeff' : '#ffe39d'
-      g.globalAlpha = (1 - u) * 0.46
+      g.globalAlpha = (1 - u) * 0.38
       g.lineWidth = 1.5
       g.beginPath()
-      g.ellipse(d.x, y, 6 + u * 52, 1 + u * 9, 0, 0, tau)
+      g.ellipse(d.x, y, 4 + u * 41, 1 + u * 7, 0, 0, tau)
       g.stroke()
       rect(g, '#edfdff', d.x - 3, y, 5, 1)
     }
@@ -119,6 +100,8 @@ export function chase() {
         strike: lunge * 1.07 - 0.65 * windup * (1 - lunge),
         hit,
         turn: -0.37 * pan - 0.64 * away,
+        pan,
+        windup,
       })
       const sy = base - size * 0.92
       g.save()
@@ -140,13 +123,16 @@ export function chase() {
         )
       }
       g.restore()
-      oval(g, '#011221af', ax, base, size * 0.26, size * 0.042)
+      local(g, ax, base, 1, 0, () => {
+        g.scale(1, 0.23)
+        oval(g, rad(g, 0, 0, size * 0.35, '#000813ed', '#06182591', '#00132200'), 0, 0, size * 0.35)
+      })
       const warning = windup > 0.02
       for (let j = 0; j < 3; j++) {
         const p = (t * 1.65 + j / 3) % 1
-        g.globalAlpha = 0.84 * (1 - p)
+        g.globalAlpha = (warning ? 0.95 : 0.47) * (1 - p)
         g.beginPath()
-        g.ellipse(ax, base, size * (0.21 + p * 0.24), size * (0.032 + p * 0.05), 0, 0, tau)
+        g.ellipse(ax, base, size * (0.15 + p * 0.19), size * (0.023 + p * 0.04), 0, 0, tau)
         g.lineWidth = warning ? 5 : 2
         g.strokeStyle = warning ? '#ff7735' : '#bcfefe'
         g.stroke()
@@ -159,16 +145,6 @@ export function chase() {
         }
       }
       g.drawImage(sprite, ax - size / 2, sy, size, size)
-      for (const side of [-1, 1])
-        glow(
-          g,
-          ax + side * size * 0.071,
-          sy + size * 0.385,
-          47,
-          34,
-          warning ? '#ff4811' : '#36edff',
-          0.45,
-        )
       if (hp < 4 && blow < 0.36) {
         const p = blow / 0.36
         g.save()

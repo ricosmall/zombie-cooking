@@ -52,6 +52,6 @@ function inject(source, marker, replacement) {
 let html = inject(template, '<!--STYLES-->', inline('.css', 'style'))
 html = inject(html, '<!--GAME-->', `<!-- ${license} -->\n${inline('.js', 'script')}`)
 await mkdir(destination, { recursive: true })
-const output = resolve(destination, slice ? '雨夜与出餐试玩.html' : '僵尸厨房.html')
+const output = resolve(destination, slice ? '雨夜与出餐精修试玩.html' : '僵尸厨房.html')
 await writeFile(output, html, 'utf8')
 console.log(`${output} (${Buffer.byteLength(html)} bytes)`)

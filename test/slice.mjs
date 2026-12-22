@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 
-const url = new URL('../dist/雨夜与出餐试玩.html', import.meta.url).href
+const url = new URL('../dist/雨夜与出餐精修试玩.html', import.meta.url).href
 const browser = await chromium.launch({
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
-  args: ['--enable-unsafe-swiftshader'],
+  ...(process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH }
+    : { channel: 'chrome' }),
+  args: ['--disable-webgl'],
 })
 try {
-  const p = await browser.newPage({ offline: true, viewport: { width: 1440, height: 810 } })
+  const p = await browser.newPage({ offline: true, viewport: { width: 1600, height: 900 } })
   const errors = []
   p.on('pageerror', (err) => {
     console.error(err)
@@ -32,6 +34,7 @@ try {
     }
   })
   await p.goto(url)
+  await p.waitForSelector('body[data-stage=hunt]', { state: 'attached', timeout: 10000 })
   const step = (n) => p.evaluate((n) => framesFor(n), n)
   const key = (k) => p.keyboard.press(k)
   const state = async () => p.locator('body').getAttribute('data-stage')
@@ -39,18 +42,17 @@ try {
     if (!process.env.SLICE_SHOTS) return
     await mkdir(process.env.SLICE_SHOTS, { recursive: true })
     await key('h')
-    await step(1)
     await p.screenshot({ path: `${process.env.SLICE_SHOTS}/${name}.jpg`, quality: 96 })
     await key('h')
   }
-  await step(3)
+  await step(4)
   assert.equal(await state(), 'hunt')
-  await shot('rain-hunt')
+  await shot('rain-detail')
   await key('a')
-  await step(9)
+  await step(10)
   await shot('green')
   await key('d')
-  await step(10)
+  await step(11)
   await shot('red')
   await key('r')
   await key('Space')
@@ -74,14 +76,14 @@ try {
   assert.equal(await state(), 'prep')
   await shot('prep')
   await key('Space')
-  await step(9)
+  await step(13)
   await shot('splash')
-  await step(17)
+  await step(13)
   assert.equal(await state(), 'garnish')
   await key('a')
   await step(14)
   assert.equal(await state(), 'serve')
-  await shot('serving')
+  await shot('serving-detail')
   await key('Enter')
   await step(23)
   await shot('bite')
@@ -107,6 +109,10 @@ try {
   await step(9)
   assert.match(await p.locator('#info').innerText(), /炝辣/)
   await shot('spice')
+  await key('Space')
+  await step(44)
+  assert.equal(await state(), 'done')
+  assert.match(await p.locator('#info').innerText(), /辣得/)
   assert.equal(await p.evaluate(() => localStorage.length), 0)
   await p.close()
   // Real frame pacing, tap targets and orientation changes, without the fixed test clock.
@@ -117,6 +123,11 @@ try {
   })
   phone.on('pageerror', (e) => errors.push(e.message))
   await phone.goto(url)
+  await phone.locator('body[data-stage=hunt]').waitFor()
+  await phone.locator('#hide').tap()
+  await phone.locator('body.clean').waitFor()
+  await phone.touchscreen.tap(180, 36)
+  await phone.locator('#hide').waitFor()
   await phone.locator('#left').tap()
   await phone.locator('#kitchen').tap()
   await phone.locator('#act').tap()
