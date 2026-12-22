@@ -5,12 +5,14 @@ import { resolve, extname } from 'node:path'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const destination = resolve(root, 'dist')
+const slice = process.argv.includes('--slice')
+const src = slice ? 'src/slice' : 'src'
 const [template, license, bundle] = await Promise.all([
-  readFile(resolve(root, 'src/index.html'), 'utf8'),
+  readFile(resolve(root, src, 'index.html'), 'utf8'),
   readFile(resolve(root, 'node_modules/three/LICENSE'), 'utf8'),
   build({
     absWorkingDir: root,
-    entryPoints: ['src/main.js'],
+    entryPoints: [`${src}/main.js`],
     outdir: destination,
     platform: 'browser',
     target: 'es2020',
@@ -50,6 +52,6 @@ function inject(source, marker, replacement) {
 let html = inject(template, '<!--STYLES-->', inline('.css', 'style'))
 html = inject(html, '<!--GAME-->', `<!-- ${license} -->\n${inline('.js', 'script')}`)
 await mkdir(destination, { recursive: true })
-const output = resolve(destination, '僵尸厨房.html')
+const output = resolve(destination, slice ? '雨夜与出餐试玩.html' : '僵尸厨房.html')
 await writeFile(output, html, 'utf8')
 console.log(`${output} (${Buffer.byteLength(html)} bytes)`)
