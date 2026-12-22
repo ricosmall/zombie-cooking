@@ -3,7 +3,9 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const url = new URL('../dist/僵尸厨房.html', import.meta.url).href
 const browser = await chromium.launch({
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+  ...(process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH }
+    : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
@@ -47,7 +49,9 @@ try {
   const step = (n) => page.evaluate((frames) => window.advance(frames), n)
   const click = (action) =>
     page.evaluate((key) => {
-      const root = document.querySelector('#modal button') ? document.querySelector('#modal') : document
+      const root = document.querySelector('#modal button')
+        ? document.querySelector('#modal')
+        : document
       const btn = root.querySelector(`[data-do="${key}"]`)
       if (!btn || btn.disabled) throw new Error(`Cannot click ${key}: ${document.body.innerText}`)
       btn.click()
@@ -96,13 +100,17 @@ try {
   assert.equal((await saved()).route, 1)
   await click('track:0')
   await click('go')
+  // The first bowl can boost walking speed. Aim for the stall centre
+  // independently of how many random draws the night scenery used.
+  const stride = 0.56 * (1 + checkpoint.buffs[2] * 0.08)
+  const diagonal = Math.round((5 * Math.SQRT2) / stride)
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   await step(8)
   await page.keyboard.down('a')
-  await step(13)
+  await step(diagonal)
   await page.keyboard.up('a')
-  await step(29)
+  await step(Math.round(25.78 / stride - diagonal / Math.SQRT2) - 8)
   await page.keyboard.up('w')
   await page.keyboard.up('Shift')
   await step(40)

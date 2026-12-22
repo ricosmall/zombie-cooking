@@ -4,6 +4,12 @@
 
 项目只在仓库根目录维护一套源码、依赖和测试。后续迭代直接修改 `src/` 并重新构建，旧版从 Git 历史查阅：[V2 模块化源码](https://github.com/ricosmall/zombie-cooking/commit/1cac52c098ffe97ee79cbf7cafe27ef506fbc857)、[V3 工坊与摊位改造](https://github.com/ricosmall/zombie-cooking/commit/1333aed8004ebc245c94514d060685427637dbbb)。
 
+## 正式版美术
+
+夜猎仍在可自由移动和转向的 Three.js 街区进行。敌人在实际战斗坐标上由头、躯干和四肢六个插画关节组成，动作取自追击、蓄力、受击与击倒状态。它们朝向玩家，不是能看见背面的全三维模型。双手装备继续使用三维模型。湿路面会映出实际街道和敌人；画质低于 85% 或不支持浮点渲染目标时，改用带凹凸的石砖材质。
+
+料理台按当前选择显示落锅食材，地图按导航目标显示预订成品。21 道基础菜各有一幅成品图，105 种风味共用这些底图，以辣椒、光泽或颜色变化提示。散售和交单后播放对应菜品的顾客用餐特写，点「跳过特写」可立即继续。交易在特写开始前就已结算、存档，动画不重复扣菜或发钱。
+
 ## 独立实机样片
 
 双击 [雨夜与出餐精修试玩](dist/雨夜与出餐精修试玩.html)，或安装依赖后执行 `npm run build:slice` 单独构建。[上一版试玩](dist/雨夜与出餐试玩.html) 仍可对照。精修版以旧样片为参考生成插画素材，拆分为街景、食物、表情和关节图层，内嵌在 HTML 中，使用 Canvas 2D 实时驱动动作、倒影和镜头。样片复用项目音效与打包脚本，不读写正式存档或覆盖正式版。
@@ -36,7 +42,7 @@ npm run build
 
 首次安装需要访问 npm。依赖安装好后，运行 `npm run build` 就能离线重建 `dist/僵尸厨房.html`。不要直接打开 `src/index.html`，它是构建模板。
 
-`scripts/build.mjs` 用 esbuild 从 `src/main.js` 解析 ES 模块与 CSS，内联 Three.js、游戏脚本、样式和授权声明。模型由代码生成，音效由 Web Audio 合成。若构建产生额外文件或未打包的依赖，脚本会报错。
+`scripts/build.mjs` 用 esbuild 从 `src/main.js` 解析 ES 模块与 CSS，内联 Three.js、插画素材、游戏脚本、样式和授权声明。音效由 Web Audio 合成。若构建产生额外文件或未打包的依赖，脚本会报错。
 
 ## 改哪里
 
@@ -47,8 +53,9 @@ npm run build
 | `src/main.js` | 连接各模块，管理标题、白天、夜猎与暂停之间的切换和帧循环 |
 | `src/game/` | `catalog.js` 道具及配方表；`forge.js` 强化曲线和专长；`orders.js` 委托、天气、奖励；`recipes.js` 食材和料理生成；`economy.js` 买卖、试吃、换装及结算；`save.js` 存档和偏好 |
 | `src/hunt/` | `session.js` 单次夜猎、采集和丧尸行为；`input.js` 键鼠与触屏；`weapons.js` 攻击及弹道；`effects.js` 特效及布娃娃；`hud.js` 战斗界面 |
-| `src/graphics/` | `world.js` 相机与渲染；`day.js` 帐篷；`night.js` 市场；`stall.js` 摊位；`kitchenware.js` 厨具与料理；`props.js` 手持装备与食材；`showcase.js` 工坊展示 |
-| `src/characters/` | `customer.js` 顾客 A；`zombie.js` 丧尸 B；`shapes.js` 造型组件；`rig.js` 骨架与动作 |
+| `src/graphics/` | `world.js` 相机与渲染；`day.js` 料理与顾客；`night.js` 市场、倒影和天气；`stall.js` 摊位；`painted.js` 敌人及掉落；`art.js` 和 `art/` 图集与纹理；`props.js` 手持装备；`showcase.js` 工坊展示 |
+| `src/characters/` | `shapes.js` 装备和摊位造型组件；`rig.js` 几何合批与材质 |
+| `src/slice/` | 独立样片与共用图层。正式版复用插画、柜台、汤锅、勺子和画笔函数，不启动样片的入口或关卡 |
 | `src/audio/` | `bank.js` 样音合成；`mixer.js` 选版、分段、限幅与音量；`index.js` 音频上下文和界面提示音 |
 | `src/ui/`、`src/styles/` | 菜单、料理台、装备工坊、事件、图标和分区样式 |
 
@@ -68,8 +75,11 @@ npm run build
 ```sh
 npm test
 npm run test:browser
+npm run test:art
 ```
 
 `npm test` 先构建，再用 Node 内置测试器检查配方、试吃、经济、双手装备、结算、存档兼容、音频幅值和内联产物。无需浏览器。
+
+`npm run test:art` 在断网 Chrome 中用同一局实测前进、攻击、转向、撤回、选料、烹饪、特写、跳过、清锅和菜谱。设置 `ART_SHOTS` 为目录路径可保存沿途截图。用 `ART_BUILD=/旧版路径/僵尸厨房.html ART_SHOTS=/对比目录 node test/art.mjs` 可对旧版重复共同操作。
 
 `npm run test:browser` 需要本机安装 Chrome；非默认位置可设置环境变量 `CHROME_PATH` 指向 Chrome 或 Chromium 可执行文件。它会用临时浏览器配置断网加载构建产物，验证采集、撤回、守圈、试吃、销售、便当跨夜、刷新续玩、完美闪避和横竖屏触控；另用模拟存档验证迁移、委托、开箱、强化、新武器、首领、死亡结算与双单摘匾。长场景使用固定步进并跳过中间帧的光栅化，触控冒烟测试使用真实帧；不读写个人浏览器存档。

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import {
   V,
   group,
@@ -8,261 +9,304 @@ import {
   bake,
   sign,
   box,
-  tube,
   rod,
   glow,
   orb,
   point,
   sun,
 } from './primitives.js'
-import { stall } from './stall.js'
-const { sin, PI, random: r } = Math
-function marketStand(g, side, z, i) {
-  const x = side * 11.97
-  const palette = [0xc63b22, 0x1c8379, 0xd7792d, 0x524471]
-  const accent = palette[i % palette.length]
-  for (let j = -5; j <= 5; j++) {
-    const c = j % 2 ? accent : 0xffce8c
-    box(g, c, x, 3.01, z + j * 0.398, 2.75, 0.107, 0.398).rotation.z = side * 0.21
-    box(g, c, side * 10.64, 2.57, z + j * 0.398, 0.086, 0.368, 0.398)
-    orb(g, c, side * 10.64, 2.398, z + j * 0.398, 0.05, 0.119, 0.198)
+import { lantern, stall } from './stall.js'
+import { mapOf } from './art.js'
+import { plates } from '../slice/plates.js'
+import { random } from '../slice/paint.js'
+const { sin, PI } = Math
+
+// A single 640×360 planar pass reflects the actual free camera,
+// animated actors and stall lights. Rough stone breaks up the reflected image.
+function paving(scene, renderer) {
+  const stone = mapOf('stone')
+  stone.wrapS = stone.wrapT = T.RepeatWrapping
+  stone.repeat.set(4, 16)
+  stone.anisotropy = 4
+  const ground = mesh(
+    scene,
+    quad,
+    new T.MeshPhongMaterial({
+      map: stone,
+      bumpMap: stone,
+      bumpScale: 0.08,
+      shininess: 22,
+      specular: 0x638595,
+    }),
+    0,
+    -0.003,
+    -49,
+    28,
+    120,
+    1,
+  ).rotateX(-PI / 2)
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return () => {}
+  const mirror = new Reflector(new T.PlaneGeometry(28, 120), {
+    textureWidth: 640,
+    textureHeight: 360,
+    multisample: 0,
+    shader: {
+      uniforms: {
+        ...Reflector.ReflectorShader.uniforms,
+        stone: { value: null },
+        time: { value: 0 },
+      },
+      vertexShader: `uniform mat4 textureMatrix;
+        varying vec4 mirror;
+        varying vec2 tile;
+        void main(){
+          mirror=textureMatrix*vec4(position,1.);
+          tile=uv*vec2(4.,16.);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `uniform sampler2D stone,tDiffuse;
+        uniform float time;
+        varying vec4 mirror;
+        varying vec2 tile;
+        void main(){
+          vec3 rock=texture2D(stone,tile).rgb;
+          vec2 ripple=texture2D(stone,tile*vec2(1.3,7.)+vec2(0.,time*.03)).rg;
+          vec2 distortion=(ripple-.035)*vec2(.19,.42)+(rock.rg-.035)*vec2(.1,.27);
+          float water=smoothstep(.006,.059,rock.g);
+          // Each patch has its own phase. Distort the reflected lights
+          // across the leading rim of each raindrop rather than drawing dots.
+          vec2 cell=tile*vec2(7.,7.5);
+          float seed=fract(sin(dot(floor(cell),vec2(19.73,28.42)))*4312.);
+          float age=fract(time*.84+seed);
+          vec2 offset=fract(cell)-.5+.28*vec2(seed-.5,fract(seed*12.)-.5);
+          float edge=abs(length(offset)-.32*age);
+          float wave=(1.-smoothstep(.001,.022,edge))*water*(1.-age);
+          vec3 reflection=texture2D(tDiffuse,mirror.xy/mirror.w+distortion+offset*wave*.28).rgb;
+          gl_FragColor=vec4(rock*vec3(.37,.51,.72)+reflection*(.12+.45*water)+vec3(.04,.06,.08)*wave,1.);
+          #include <colorspace_fragment>
+        }`,
+    },
+  })
+  mirror.rotation.x = -PI / 2
+  mirror.position.set(0, 0, -49)
+  mirror.material.uniforms.stone.value = stone
+  scene.add(mirror)
+  return (clock, quality) => {
+    mirror.visible = quality >= 0.85
+    ground.visible = !mirror.visible
+    mirror.material.uniforms.time.value = clock
   }
-  for (let dir of [-1, 1]) {
-    tube(g, 0x293542, side * 10.85, 1.51, z + dir * 2.05, 0.055, 2.79)
-    box(g, 0xffd282, x, 2.62, z + dir * 1.14, 0.057, 0.063, 1.2, false)
-  }
-  box(g, 0x4c2a21, x, 0.567, z, 1.75, 0.742, 4.15)
-  box(g, 0x291f1e, x, 0.961, z, 1.817, 0.106, 4.217)
-  for (let j = -2; j <= 2; j++) {
-    let dz = z + 0.814 * j
-    box(g, 0x96592a, x, 1.127, dz, 1.676, 0.206, 0.788)
-    box(g, 0x38261a, x, 1.212, dz, 1.631, 0.044, 0.716)
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++) {
-        const hue = [0xde412b, 0xc8ad25, 0x6f9b2c, 0xe8912b, 0xa54999][j + 2]
-        orb(g, hue, x + 0.289 * a, 1.271 + 0.039 * Math.cos(a * b), dz + 0.208 * b, 0.135, 0.141, 0.121)
+}
+
+// Extend the cloud banks around the whole street without repeating the moon.
+function panorama(scene) {
+  const map = texture(4096, 1460, (g, w, h) => {
+    g.fillStyle = '#07152a'
+    g.fillRect(0, 0, w, h)
+    g.drawImage(plates.sky, 1408, 740)
+    for (const side of [-1, 1]) {
+      g.save()
+      g.translate(2048 + side * 640, 740)
+      g.scale(side, 1)
+      for (let i = 0; i < 4; i++) {
+        g.save()
+        g.translate(352 * (i + (i % 2)), 0)
+        g.scale(i % 2 ? -1 : 1, 1)
+        if (side > 0) {
+          g.translate(352, 0)
+          g.scale(-1, 1)
+        }
+        g.drawImage(plates.sky, side > 0 ? 928 : 0, 0, 352, 720, 0, 0, 352, 720)
+        g.restore()
       }
-    box(g, 0xf6ce8a, side * 11.071, 1.108, dz, 0.02, 0.135, 0.27)
-    for (let a = -2; a <= 2; a++)
-      box(g, 0x65331c, side * 11.074, 0.585, dz + 0.144 * a, 0.051, 0.608, 0.133)
-  }
-  sign(
-    g,
-    ['旬果', '青菜', '菌菇', '鲜蔬'][i % 4],
-    side * 11.07,
-    1.832,
-    z - 2.045,
-    0.619,
-    0.793,
-    '#ffdf94',
-    '#8a2419',
+      g.restore()
+    }
+    const grad = g.createLinearGradient(0, 740, 0, 821)
+    grad.addColorStop(0, '#07152a')
+    grad.addColorStop(1, '#07152a00')
+    g.fillStyle = grad
+    g.fillRect(0, 740, w, 81)
+    const rand = random(87)
+    g.fillStyle = '#d0e6ff99'
+    for (let i = 0; i < 1900; i++) g.fillRect(rand() * w, rand() * 761, rand() * 2, 1)
+  })
+  return mesh(
+    scene,
+    new T.CylinderGeometry(78, 78, 175, 96, 1, true),
+    new T.MeshBasicMaterial({ map, fog: false, side: T.BackSide }),
+    0,
+    0,
+    0,
+    -1,
+    1,
+    1,
   )
 }
-function road(scene) {
-  const map = texture(768, 768, (c, w, h) => {
-    c.fillStyle = '#495561'
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 52000; i++) {
-      c.fillStyle = r() < 0.6 ? '#13152048' : '#8997a344'
-      c.fillRect(r() * w, r() * h, 1 + r() * 5, 1 + r() * 2)
+
+function facade(side, block) {
+  const names =
+    side < 0
+      ? ['青蔬行', '竹笼点心', '山货铺', '鲜果行', '蒸饺铺', '香料行']
+      : ['南山菜铺', '一品鲜', '老街杂货', '山野香', '热汤铺', '茶叶行']
+  const map = texture(1280, 720, (g) => {
+    g.drawImage(plates.wall, 0, 0)
+    g.textAlign = 'center'
+    for (let i = 0; i < 3; i++) {
+      const x = [228, 642, 1060][i]
+      g.fillStyle = i === 1 ? '#471718' : '#0a2a2c'
+      g.fillRect(x - 116, 375, 232, 50)
+      g.fillStyle = '#ffd397'
+      g.font = 'bold 41px serif'
+      g.fillText(names[block * 3 + i].split('').join(' '), x, 416)
     }
-    for (let i = 0; i < 350; i++) {
-      c.fillStyle = '#06082730'
-      c.fillRect(r() * w, r() * h, r() * 36, r() * 2)
+    for (const x of [110, 327, 925]) {
+      g.fillStyle = '#102823'
+      g.fillRect(x, 480, 49, 56)
+      g.fillStyle = '#e5c886'
+      g.font = 'bold 16px serif'
+      g.fillText(x === 327 ? '松茸' : '时蔬', x + 24, 510)
     }
+    g.fillStyle = '#531518'
+    g.fillRect(502, 434, 253, 54)
+    g.font = 'bold 34px serif'
+    g.fillStyle = '#ffe6ad'
+    g.fillText('现  蒸  现  卖', 630, 474)
   })
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(3, 12)
-  const mat = new T.MeshPhongMaterial({
-    color: 0xc0d3df,
-    map,
-    shininess: 16,
-    specular: 0x63545a,
-    bumpMap: map,
-    bumpScale: 0.055,
-  })
-  mesh(scene, quad, mat, 0, 0, -49, 34, 121, 1).rotateX(-PI / 2)
-  const shimmer = texture(256, 512, (c, w, h) => {
-    for (let i = 0; i < 1510; i++) {
-      let y = r(),
-        d = r() - 0.5
-      c.fillStyle = `rgba(255,238,200,${0.56 * (1 - abs2(d)) * sin(y * PI)})`
-      c.fillRect(w * (0.5 + d * 0.63), y * h, r() * w * 0.11, 0.5 + 2 * r())
-    }
-    function abs2(d) {
-      return Math.abs(d) * 2
-    }
-  })
-  for (let side of [-1, 1]) {
-    const mat = new T.MeshBasicMaterial({
-      map: shimmer,
-      color: side === 1 ? 0xff6431 : 0x44bcff,
-      transparent: true,
-      opacity: 0.54,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    })
-    for (let i = 0; i < 8; i++)
-      mesh(scene, quad, mat, side * (i === 0 ? 3.9 : 6.8), 0.015, 2 - i * 15, 4.8, 11, 1)
-        .rotateX(-PI / 2)
-        .rotateZ(-side * 0.33)
-  }
-  const g = group(scene)
-  for (let i = 0; i < 33; i++) {
-    let z = 6 - i * 3.4
-    for (let s of [-1, 1]) box(g, 0xcf933d, s * 0.117, 0.007, z, 0.071, 0.008, 2.07)
-    if (i % 3 === 0) for (let x of [-3, 3]) box(g, 0xabb5ae, x, 0.006, z, 0.14, 0.007, 2.6)
-  }
-  for (let z of [-14, -46, -82])
-    for (let i = -7; i < 8; i++) box(g, 0x9fa9a6, i * 0.74, 0.008, z, 0.48, 0.006, 2.7)
-  bake(g)
+  map.anisotropy = 4
+  return new T.MeshBasicMaterial({ map })
 }
-export function nightScene() {
-  const scene = new T.Scene()
-  scene.background = new T.Color(0x152c42)
-  scene.fog = new T.FogExp2(0x23425a, 0.036)
-  scene.add(new T.HemisphereLight(0x9fc9f6, 0x927683, 1.36))
-  sun(scene, 0x7cbdff, -1, 2, -1, 1.75)
-  sun(scene, 0xffd5ac, 0.25, 1, 1, 0.93)
-  road(scene)
-  stall(scene)
-  const g = group(scene)
-  const ads = ['深夜市场', '老街烧烤', '生鲜蔬果', '夜来香', '热汤', '泡菜', '南山商店', '大排档']
-  for (let s of [-1, 1]) {
-    for (let i = 0; i < 16; i++) {
-      let z = 6 - i * 7.62,
-        h = 6 + r() * 12,
-        x = s * 16.5
-      box(g, [0x2f3e4c, 0x493743, 0x374956][i % 3], x, h / 2, z, 6, h, 7.55)
-      box(g, 0x152937, x - s * 3.02, 1.7, z, 0.04, 3.3, 6.7)
-      if (i % 2 === 0 && (i >= 2 || s === -1)) marketStand(g, s, z, i / 2 + (s === 1 ? 1 : 0))
-      for (let b = 0; b < 5; b++)
-        box(g, 0x314556, x - s * 3.093, 0.591 + b * 0.267, z, 0.051, 0.031, 6.6)
-      box(g, 0x463744, x - s * 3.47, 3.4, z, 1.16, 0.2, 7.62)
-      box(g, 0x191d2c, x, h + 0.12, z, 6.5, 0.24, 7.75)
-      for (let j = 0; j < 3; j++) {
-        for (let y = 5.4; y < h - 1; y += 2.54) {
-          let on = r() < 0.29
-          box(
-            g,
-            on ? (r() < 0.42 ? 0xffbf67 : 0x79c7e5) : 0x132139,
-            x - s * 3.035,
-            y,
-            z + (j - 1) * 2.37,
-            0.09,
-            1.29,
-            1.68,
-            !on,
-          )
-          box(g, 0x252939, x - s * 3.1, y, z + (j - 1) * 2.37, 0.06, 1.3, 0.064)
-        }
-        box(g, 0x293c4a, x - s * 3.13, 1.51, z + (j - 1) * 2.37, 0.12, 3, 0.12)
-      }
-      let pink = i % 2 === 0
-      const col = pink ? 0xff4060 : 0x26e9ff
-      box(g, 0x392840, s * 12.62, 5.34, z, 1.23, 4.25, 0.32)
-      sign(
-        g,
-        ads[(i + (s + 1)) % 8],
-        s * 12.62,
-        5.34,
-        z + 0.17,
-        1.12,
-        4.12,
-        pink ? '#ffeacc' : '#cffeff',
-        pink ? '#d52555' : '#136987',
-        0,
-        true,
+function street(scene) {
+  const trim = group(scene)
+  for (const side of [-1, 1]) {
+    const walls = [facade(side, 0), facade(side, 1)]
+    const color = side < 0 ? 0x36ffed : 0xff4216
+    for (let i = 0; i < 8; i++) {
+      const z = 2 - i * 15
+      mesh(scene, quad, walls[i % 2], side * 11.95, 4.2, z, 15.04, 8.44, 1).rotateY(
+        (-side * PI) / 2,
       )
-      glow(scene, col, s * 12.62, 5.3, z + 0.42, 5, 0.46)
-      if (i % 2 === 0)
-        sign(g, ads[(i + 3) % 8], 13.19 * s, 2.66, z, 5.6, 1.18, '#f8d8a3', '#7a3220', -s * 1.57)
-      if (i % 2 === 1) {
-        tube(g, 0x253346, s * 11, 3.69, z, 0.13, 7.38)
-        box(g, 0x141928, s * 10.42, 6.12, z, 1.46, 0.15, 0.15)
-        box(g, 0xffe0a1, s * 9.87, 5.99, z, 0.64, 0.12, 0.33, false)
-        glow(scene, 0xffc165, s * 9.87, 5.86, z, 3)
-        if (s === 1)
-          for (let k = 0; k < 2; k++)
-            for (let j = 0; j < 10; j++) {
-              let at = (a) => V(-11 + 2.2 * a, 7.23 - k * 0.36 - 1.85 * sin((a * PI) / 10), z + k * 0.46)
-              rod(g, 0x0d1826, at(j), at(j + 1), 0.027)
-              if (!k) {
-                const p = at(j)
-                orb(g, j % 2 ? 0xffdc8c : 0xff6546, p.x, p.y - 0.067, z, 0.094, 0.119, 0.094, false)
-                if (i <= 3) glow(scene, 0xff8933, p.x, p.y - 0.067, z + 0.13, 1.49, 0.65)
-              }
-            }
+      box(trim, 0x131421, side * 12.3, 4, z, 0.58, 7.95, 15)
+      for (const y of [4.04, 8.08]) {
+        box(trim, 0x122238, side * 11.42, y, z, 1.47, 0.16, 15.08).rotation.z = side * 0.28
+        box(trim, 0x4a4741, side * 10.73, y - 0.18, z, 0.11, 0.085, 15.1)
+      }
+      for (let k = -1; k <= 1; k++) {
+        const at = z + 5 * k
+        box(trim, 0x391820, side * 11.53, 1.94, at - 2.44, 0.26, 3.89, 0.24)
+        box(trim, 0x875435, side * 11.49, 1.16, at, 0.86, 0.08, 4.77)
+        if (side === 1 && at > -7 && at < 4) continue
+        const lamp = group(scene, side * 10.94, 3.13, at - 1.93)
+        lamp.scale.setScalar(1.38)
+        if (side > 0) lantern(lamp, 0, 0, 0)
+        else {
+          orb(trim, 0x66ffe1, side * 10.94, 3.13, at - 1.93, 0.25, 0.35, 0.25, false)
+          for (const d of [-1, 1])
+            box(trim, 0x765139, side * 10.94, 3.13 + d * 0.32, at - 1.93, 0.28, 0.065, 0.29)
+        }
+        glow(lamp, color, 0, 0, 0, 2.1, 0.48)
       }
     }
-    box(g, 0x3e5161, s * 12.16, 0.098, -48, 2.98, 0.192, 118)
-    for (let i = 0; i < 200; i++) {
-      let x = s * (10.72 + r() * 1.45),
-        z = 8 - r() * 114,
-        h = 0.25 + r() * 0.74
-      if (z > -8 && s === 1) continue
-      for (let a = -1; a <= 1; a++)
-        tube(
-          g,
-          a === 0 ? 0x236660 : 0x2e5243,
-          x + a * 0.1,
-          h / 2 + 0.15,
-          z,
-          0.104,
-          h,
-          0.02,
-          5,
-        ).rotation.z = a * 0.46
-    }
+    box(trim, 0x202936, side * 11.24, 0.063, -49, 1.24, 0.13, 118)
+    for (let k = 0; k < 80; k++)
+      box(trim, 0x56616a, side * 10.72, 0.108, 8.1 - k * 1.44, 0.22, 0.094, 1.41)
   }
-  for (let z of [8.7, -106]) {
-    box(g, 0x344858, 0, 1.62, z, 29, 3.24, 0.24)
-    for (let x = -12; x <= 12; x += 3) box(g, 0xbc873d, x, 1.58, z, 0.55, 3.2, 0.3).rotation.z = 0.46
+  for (const z of [8.7, -106]) {
+    const signDir = z > 0 ? -1 : 1
+    mesh(
+      scene,
+      quad,
+      new T.MeshBasicMaterial({ map: mapOf('alley') }),
+      0,
+      6.65,
+      z,
+      24,
+      13.5,
+      1,
+    ).rotateY(signDir === 1 ? 0 : PI)
+    for (let k = -5; k <= 5; k++)
+      box(trim, 0x492421, k * 2, 0.69, z + signDir * 0.2, 0.22, 1.38, 0.22)
+    for (const y of [0.3, 1.15]) box(trim, 0x8b4f27, 0, y, z + signDir * 0.2, 23, 0.13, 0.11)
     sign(
-      g,
+      scene,
       z > 0 ? '月光食堂' : '封锁区域',
       0,
-      3,
-      z + (z > 0 ? -0.16 : 0.16),
-      4,
-      0.99,
-      '#fff0ad',
-      '#a53426',
+      1.46,
+      z + signDir * 0.39,
+      3.25,
+      0.79,
+      '#ffedbb',
+      '#822624',
       z > 0 ? PI : 0,
     )
   }
-  for (let i = 0; i < 4; i++) {
-    let z = -22 - i * 24
-    box(g, 0x284150, 0, 6.45, z, 24, 0.19, 0.18)
-    sign(
-      g,
-      ['旧城市场', '温室大道', '孢子街区', '隔离农场'][i],
-      0,
-      5.84,
-      z,
-      4.8,
-      1.2,
-      '#ffd878',
-      '#273541',
-    )
+  for (let j = 0; j < 11; j++) {
+    const z = -4 - j * 10
+    const at = (i) =>
+      V(i * 1.2 - 10.8, 6.45 - 1.65 * sin((i * PI) / 18), z + 0.35 * sin(i * 0.26 + j))
+    for (let i = 0; i < 18; i++) {
+      const a = at(i)
+      rod(trim, 0x100f16, a, at(i + 1), 0.018)
+      orb(trim, 0xffe7a0, a.x, a.y - 0.12, a.z, 0.069, 0.093, 0.069, false)
+      if (i % 2) glow(scene, 0xff9e37, a.x, a.y - 0.12, a.z, 1.38, 0.64)
+    }
+    if (j % 2) {
+      const s = j % 4 === 1 ? -1 : 1
+      sign(
+        scene,
+        ['旧城市场', '温室大道', '孢子街区', '隔离农场', '南山尽头'][(j - 1) / 2],
+        s * 10.71,
+        5.39,
+        z,
+        0.88,
+        3.51,
+        '#ffe295',
+        '#641b1c',
+        -s * 0.48,
+        true,
+      )
+    }
   }
-  bake(g)
-  const rim = point(scene, 0xff6c34, 3, 3, 3, 15, 7),
-    key = point(scene, 0x42d8eb, -3, 3, -2, 15, 10)
+  bake(trim)
+}
+export function nightScene(renderer) {
+  const scene = new T.Scene()
+  scene.background = new T.Color(0x07152a)
+  scene.fog = new T.FogExp2(0x23425a, 0.036)
+  scene.add(new T.HemisphereLight(0xb4d9ff, 0xb97863, 1.13))
+  sun(scene, 0x72dfff, -1, 2, -1, 1.6)
+  sun(scene, 0xffd5ac, 0.25, 1, 1, 0.82)
+  const sky = panorama(scene)
+  const floor = paving(scene, renderer)
+  street(scene)
+  stall(scene)
+  const rim = point(scene, 0xff6930, 3, 3, 3, 15, 7),
+    key = point(scene, 0x32ebef, -3, 3, -2, 15, 10)
   const light = point(scene, 0xffe4ad, 0, 1, 0, 0, 10)
-  const rainGeo = new T.BufferGeometry(),
+  const r = random(731),
+    rainGeo = new T.BufferGeometry(),
     p = []
-  for (let i = 0; i < 750; i++) {
-    let x = r() * 32 - 16,
-      z = r() * 32 - 16,
-      y = r() * 13
-    p.push(x, y, z, x + 0.026, y + 0.19, z)
+  for (let i = 0; i < 2250; i++) {
+    const x = r() * 24 - 12,
+      z = r() * 24 - 12,
+      y = r() * 18
+    p.push(x, y, z, x + 0.071, y + 0.32, z)
   }
   rainGeo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   const rain = new T.LineSegments(
     rainGeo,
-    new T.LineBasicMaterial({ color: 0x9eeaff, transparent: true, opacity: 0.2, depthWrite: false }),
+    new T.LineBasicMaterial({
+      color: 0xb3daff,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    }),
   )
   scene.add(rain)
-  return { scene, rim, key, light, rain }
+  function update(camera, clock, quality) {
+    sky.position.copy(camera.position)
+    sky.position.y += 49
+    rain.position.set(camera.position.x, -(clock * 8) % 11, camera.position.z)
+    floor(clock, quality)
+  }
+  return { scene, rim, key, light, rain, update }
 }

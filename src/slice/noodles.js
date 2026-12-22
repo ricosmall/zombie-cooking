@@ -73,7 +73,7 @@ function simmer(g, t, hot) {
 
 export function dish() {
   const fog = vapour()
-  return (g, t, { plated, spicy, age, transition, splash }) => {
+  return (g, t, { plated, spicy, age, transition, splash, serveDish, broth = '#ff4716' }) => {
     local(g, 0, 185, 1, 0, () => {
       g.scale(1, 0.27)
       oval(g, rad(g, 0, 0, 377, '#140606f9', '#0c0305de', '#18080600'), 0, 0, 377)
@@ -82,15 +82,23 @@ export function dish() {
     // Let the tomato bloom out through the clear broth. Cut to the finished
     // dish at the crest of the steam instead of double-exposing both rims.
     if (transition < 0.5) {
-      g.drawImage(plates.pot, -408, -176, 816, 413)
+      g.drawImage(serveDish ? plates.stockpot : plates.pot, -408, -176, 816, 413)
       if (transition > 0) {
         local(g, 0, -26, 1, 0, () => {
           g.scale(1, 0.41)
           const radius = 572 * Math.sqrt(transition)
           g.globalCompositeOperation = 'multiply'
-          oval(g, rad(g, 0, 0, radius, '#ff4716', '#ff5a2a', '#ff8f2400'), 0, 0, 283)
+          oval(
+            g,
+            rad(g, 0, 0, radius, broth, serveDish ? broth : '#ff5a2a', '#ff8f2400'),
+            0,
+            0,
+            283,
+          )
         })
       }
+    } else if (serveDish) {
+      serveDish(g)
     } else {
       g.drawImage(plates.bowl, -366, -181, 732, 413)
     }
@@ -112,7 +120,7 @@ export function dish() {
         const x = d * cos(a),
           y = d * sin(a) * 0.36 - (107 + 27 * (i % 6)) * sin(splash * PI)
         const w = 7 * (1 - splash)
-        oval(g, '#eb4c12', x, y, w, w * 1.4, a)
+        oval(g, serveDish ? broth : '#eb4c12', x, y, w, w * 1.4, a)
         oval(g, '#fff59d', x - w * 0.32, y - w * 0.36, w * 0.4, w * 0.54, a)
       }
     }

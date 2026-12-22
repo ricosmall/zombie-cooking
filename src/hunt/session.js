@@ -1,8 +1,8 @@
 import { V, group, glow, shadow, point } from '../graphics/primitives.js'
-import { gear, food, colors, cacheBox } from '../graphics/props.js'
+import { gear, colors, cacheBox } from '../graphics/props.js'
 import { contracts, progress, forecast } from '../game/orders.js'
 import { stats } from '../game/forge.js'
-import { monster, pose } from '../characters/rig.js'
+import { monster, pose, pickup } from '../graphics/painted.js'
 import { tools, ingredients, tiers, inks, traits } from '../game/catalog.js'
 import { ingredient } from '../game/recipes.js'
 import { clamp, dir, range, stickToStreet } from './space.js'
@@ -126,7 +126,7 @@ export class Hunt {
     let g = group(this.root)
     g.position.copy(pos)
     stickToStreet(g.position)
-    const m = food(id)
+    const m = pickup(id)
     m.scale.setScalar(0.72)
     g.add(m)
     const color = boss ? 0xffbe23 : id <= 1 ? 0x9df795 : 0x82edff
@@ -142,7 +142,10 @@ export class Hunt {
     for (let d of targets) {
       const full = this.bag.length >= this.cap
       const requested = d.id === this.stalls[1].j
-      const needed = this.stalls.reduce((n, s) => n + Number(s.i === d.id) + Number(s.j === d.id), 0)
+      const needed = this.stalls.reduce(
+        (n, s) => n + Number(s.i === d.id) + Number(s.j === d.id),
+        0,
+      )
       const missing = full && needed > this.bag.filter((v) => v.id === d.id && v.trait < 3).length
       if (full && !d.boss && !manual && !missing) continue
       const bonus =
@@ -258,7 +261,10 @@ export class Hunt {
       }
     } else if (a.stun <= 0) {
       const back =
-        this.torch && !a.boss && !a.elite && dist < max(1.34, this.stats[1].radius - this.risk * 0.31)
+        this.torch &&
+        !a.boss &&
+        !a.elite &&
+        dist < max(1.34, this.stats[1].radius - this.risk * 0.31)
       if ((a.boss || a.elite) && a.ranged <= 0 && dist > 4) {
         a.ranged = a.boss && a.hp < a.maxHp / 2 ? 2.45 : 3.8
         const origin = V(a.p.x, 2.31, a.p.z)
@@ -380,7 +386,10 @@ export class Hunt {
         return
       }
     } else
-      this.pos.addScaledVector(this.step > 0 ? this.dashDir : move, dt * (this.step > 0 ? 15 : speed))
+      this.pos.addScaledVector(
+        this.step > 0 ? this.dashDir : move,
+        dt * (this.step > 0 ? 15 : speed),
+      )
     stickToStreet(this.pos)
     const dist = hypot(this.pos.x, this.pos.z - 1.78)
     this.record = max(dist, this.record)
@@ -476,7 +485,8 @@ export class Hunt {
     for (let d of this.drops) {
       d.g.visible = range(d.g.position, this.pos) < 24
       d.m.position.y = 0.064 + 0.049 * sin(t * 2.5 + d.g.position.x)
-      d.m.rotation.y = t * 0.73
+      d.m.rotation.y = Math.atan2(this.pos.x - d.g.position.x, this.pos.z - d.g.position.z)
+      d.m.rotation.z = 0.12 * sin(t * 2 + d.g.position.z)
     }
     updateProjectiles(this, dt)
     updateEffects(this, dt)

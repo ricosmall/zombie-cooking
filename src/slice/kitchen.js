@@ -19,7 +19,7 @@ import {
 } from './paint.js'
 
 // Shoulder and elbow pass behind the bowl, fingers wrap over the spoon handle.
-function spoon(g, p, y, arm) {
+export function spoon(g, p, y, arm, morsel) {
   const up = smooth((p - 1.04) / 1.24)
   const x = 800 + 66 * (1 - up) + sin(up * PI) * 22
   // At full zoom the diner's lower lip is at y=346. Keep the back edge
@@ -44,6 +44,13 @@ function spoon(g, p, y, arm) {
     g.drawImage(plates.spoon, -95, -132, 540, 265)
     if (eating < 1) {
       g.globalAlpha = opacity * (1 - eating)
+      if (morsel) {
+        g.beginPath()
+        g.ellipse(7, -6, 73, 23, -0.09, 0, 2 * PI)
+        g.clip()
+        morsel(g)
+        return
+      }
       oval(g, rad(g, 13, -21, 104, '#fa9324', '#bf3814', '#571011'), 7, -6, 73, 21, -0.09)
       for (let j = 0; j < 8; j++) {
         const len = (66 + j * 16) * sin(up * PI)
@@ -59,13 +66,13 @@ function spoon(g, p, y, arm) {
   })
 }
 
-function shop() {
+export function shop(labels = ['手打鲜面', '番茄浓汤']) {
   const back = layer(1280, 720, (g) => {
     g.drawImage(plates.counter, 0, 0)
     // Replace the tiny background script with legible daily specials.
     for (const [x, y, h, label] of [
-      [234, 88, 188, '手打鲜面'],
-      [1046, 107, 187, '番茄浓汤'],
+      [234, 88, 188, labels[0]],
+      [1046, 107, 187, labels[1]],
     ]) {
       rect(g, grad(g, x, y, x + 50, y, '#52311eff', '#b47941', '#573219'), x, y, 46, h)
       g.fillStyle = '#451d0d'
@@ -74,10 +81,10 @@ function shop() {
       ;[...label].forEach((ch, i) => g.fillText(ch, x + 23, y + 42 + i * 40))
     }
   })
-  return (g, t, sprite, size, top) => {
+  return (g, t, sprite, size, top, width = 1664, height = 936) => {
     const x = -32 + 2.5 * sin(t * 0.43),
       y = -18
-    g.drawImage(back, x, y, 1664, 936)
+    g.drawImage(back, x + 832 - width / 2, y + 487 - height * 0.52, width, height)
     for (const side of [-1, 1]) {
       glow(g, 800 + side * 649, 135, 203, 181, '#ffac42', 0.16 + 0.025 * cos(4 * t + side))
     }

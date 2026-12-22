@@ -66,7 +66,13 @@ export function drawHud(run, dt, dist) {
       else if (a.id === run.stalls[1].j && !run.bag.some((item) => item.id === a.id))
         text(a.elite ? '预订 · 精英' : '预订食材', v[0], v[1] - 5, small, amber)
       else if (a.elite || a.slow > 0)
-        text(a.slow > 0 ? '冰缓' : '精英', v[0], v[1] - 5, small, a.slow > 0 ? '#75ebff' : '#da8fff')
+        text(
+          a.slow > 0 ? '冰缓' : '精英',
+          v[0],
+          v[1] - 5,
+          small,
+          a.slow > 0 ? '#75ebff' : '#da8fff',
+        )
     }
   }
   for (let m of run.hitNums) {
@@ -175,7 +181,8 @@ export function drawHud(run, dt, dist) {
     bar(navX - width / 2, by + 6, width, boss.hp / boss.maxHp, red, 7)
   }
   const gy = h - (run.touch ? 13 : margin)
-  if (run.meal && !run.touch) text(`Q  ${meals[run.meal].name}`, margin, gy - 47, 14, '#a1f7dd', 'left')
+  if (run.meal && !run.touch)
+    text(`Q  ${meals[run.meal].name}`, margin, gy - 47, 14, '#a1f7dd', 'left')
   text(
     `＋ ${Math.ceil(run.hp)} / ${run.maxHp}`,
     margin,
@@ -301,7 +308,7 @@ export function drawHud(run, dt, dist) {
         : onboarding
     let span = (compact ? 11 : 15) * prompt.length + 8
     c.fillStyle = '#091013ac'
-    const py = h * (compact ? 0.69 : 0.76)
+    const py = h * (compact ? 0.69 : 0.86)
     c.fillRect(x - span / 2, py - 21, span, 32)
     text(prompt, x, py, compact ? 11 : 15, amber)
   }

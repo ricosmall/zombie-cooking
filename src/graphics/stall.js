@@ -1,6 +1,7 @@
 import { box, tube, orb, glow, point, V, rod, bake, sign, group, texture } from './primitives.js'
 import { turned, band, solid } from './props.js'
 import { ball, cone, path } from '../characters/shapes.js'
+import { plates } from '../slice/plates.js'
 import * as T from 'three'
 const { cos, sin, PI } = Math
 let lamp
@@ -118,7 +119,13 @@ function stool(g, x, z) {
   tube(g, 0xbd2720, x, 0.54, z, 0.27, 0.09, 1, 16)
   for (let i = -1; i < 2; i += 2)
     for (let j of [-1, 1])
-      rod(g, 0x96241e, V(x + i * 0.19, 0.02, z + j * 0.19), V(x + i * 0.14, 0.5, z + j * 0.14), 0.042)
+      rod(
+        g,
+        0x96241e,
+        V(x + i * 0.19, 0.02, z + j * 0.19),
+        V(x + i * 0.14, 0.5, z + j * 0.14),
+        0.042,
+      )
   tube(g, 0x912019, x, 0.37, z, 0.23, 0.065)
 }
 function awning(g) {
@@ -136,7 +143,10 @@ function awning(g) {
     box(g, 0xbc301e, i * 3.66, 1.4, -1.24, 0.07, 2.8, 2.36)
     box(g, 0xffb46f, i * 3.65, 2.35, 0.69, 0.065, 0.91, 1.74)
   }
-  box(g, 0xb8311e, 0, 1.7, -2.44, 7.4, 3.4, 0.05)
+  const interior = texture(1024, 512, (g) =>
+    g.drawImage(plates.counter, 0, 0, 1280, 410, 0, 0, 1024, 512),
+  )
+  box(g, new T.MeshBasicMaterial({ map: interior }), 0, 1.7, -2.44, 7.4, 3.4, 0.05)
   for (let i = -4; i <= 4; i++) {
     let y = 2.49 + 0.12 * cos(i * 1.5)
     tube(g, 0x281924, i * 0.81, y + 0.13, 1.27, 0.022, 0.32)
@@ -150,7 +160,7 @@ function stall(scene) {
   g.rotation.y = -1.12
   awning(g)
   box(g, 0x341a24, 0, 3.17, 1.69, 4.7, 1.14, 0.1)
-  sign(g, '月光食堂', 0, 3.17, 1.753, 4.56, 1.03, '#fff6c1', '#b31c13')
+  sign(g, '月光食堂', 0, 3.17, 1.753, 4.56, 1.03, '#ffdf9b', '#601f19')
   for (let s of [-1, 1]) {
     box(g, 0xe6a452, 0, 3.17 + s * 0.571, 1.734, 4.82, 0.065, 0.12)
     for (let j = -6; j <= 6; j++)
@@ -177,12 +187,13 @@ function stall(scene) {
       box(g, j % 2 ? 0x59301c : 0x8b441f, i * 1.36 + j * 0.15, 0.477, 1.17, 0.141, 0.924, 0.045)
     for (let h of [0.111, 0.85]) box(g, 0xbd6d2b, i * 1.36, h, 1.203, 1.359, 0.05, 0.054)
     stool(g, i * 1.34, 1.94)
-    for (let j = 0; j < 4; j++) bottle(g, i * 1.36 + j * 0.17, 1.04, 0.43, j === 1 ? 0x844629 : 0x106249)
+    for (let j = 0; j < 4; j++)
+      bottle(g, i * 1.36 + j * 0.17, 1.04, 0.43, j === 1 ? 0x844629 : 0x106249)
     tube(g, 0x3a3634, i * 1.36 - 0.27, 1.12, 0.76, 0.26, 0.19, 1.12, 12)
     tube(g, 0xff8a23, i * 1.36 - 0.27, 1.22, 0.76, 0.258, 0.02, 1, 12, false)
   }
   for (let i of [-1, 1]) {
-    point(g, 0xff8226, 1.92 * i, 2, 1.6, 17, 6)
+    point(g, 0xff9f53, 1.92 * i, 2, 1.6, 8, 6)
     sign(g, '辣炒年糕', 2.72 * i, 1.59, -1.83, 0.62, 2.12, '#3c1d1a', '#ffc274', 0, true)
   }
   point(g, 0xff5229, 0, 3.94, 2.4, 15, 7)

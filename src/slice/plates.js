@@ -37,10 +37,19 @@ export const ready = Promise.all(
     apron,
     boot,
     step,
-  }).map(async ([id, url]) => {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    plates[id] = img
-  }),
+  }).map(([id, url]) => loadPlate(id, url)),
 )
+
+// The load event also participates in document readiness for offline file://
+// launches. A separate decode promise can finish after the first input.
+export function loadPlate(id, url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      plates[id] = img
+      resolve()
+    }
+    img.onerror = reject
+    img.src = url
+  })
+}

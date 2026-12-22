@@ -1,6 +1,6 @@
 import { tools } from '../game/catalog.js'
 import { benefit } from '../game/recipes.js'
-import { equip, buy, prepare, taste, sell, pack, deliver } from '../game/economy.js'
+import { equip, buy, prepare, taste, sell, pack, deliver, guest } from '../game/economy.js'
 import { bookings, pairs, heat, perfect, meals, signs, awards, rank } from '../game/market.js'
 import { button, dialog, ui, hud, modal, toast, $ } from './dom.js'
 import { dayMarkup } from './kitchen.js'
@@ -24,30 +24,58 @@ export function createShop(store, audio, time) {
     slot = 1
     focused = store.state.hands[1]
     selection = []
+    endCloseup()
+  }
+  function endCloseup() {
+    time.servedDish = null
+    time.servedAt = time.cookedAt = -5
+    ui.classList.remove('closeup')
+  }
+  function present(d, id) {
+    // Economic actions have already committed. The pot may now be empty;
+    // retain only the plated recipe and the customer who actually ordered it.
+    time.servedAt = time.clock
+    time.servedDish = { ...d }
+    time.servedGuest = id
   }
   function show(which = tab) {
     const scroll = which === tab ? $('.scroll')?.scrollTop || 0 : 0
     tab = which
-    time.preview = selection.length
-      ? { i: store.state.bag[selection[0]].id, j: store.state.bag[selection[1] ?? selection[0]].id }
-      : null
+    time.tab = tab
+    time.preview = selection.map((i) => store.state.bag[i].id)
     modal.innerHTML = ''
     hud.hidden = true
     ui.innerHTML = dayMarkup(store.state, tab, selection, slot, focused)
+    ui.classList.toggle(
+      'closeup',
+      tab === 'kitchen' && (clockSinceCook() < 1.35 || !!time.servedDish),
+    )
     $('.scroll').scrollTop = scroll
     time.heatStart = time.clock
   }
+  const clockSinceCook = () => time.clock - time.cookedAt
   function tick() {
+    if (
+      ui.classList.contains('closeup') &&
+      (time.servedDish ? time.clock - time.servedAt >= 2.42 : clockSinceCook() >= 1.35)
+    )
+      endCloseup()
     const needle = $('#needle')
     if (!needle) return
     const value = heat(time.clock - time.heatStart)
     needle.style.left = value * 100 + '%'
     const fire = $('[data-do="cook"]')
-    const label = perfect(value) ? '开火 · 多一碗' : value < 0.4 ? '慢炖 · 效果 +1' : '收汁 · 售价 +60%'
+    const label = perfect(value)
+      ? '开火 · 多一碗'
+      : value < 0.4
+        ? '慢炖 · 效果 +1'
+        : '收汁 · 售价 +60%'
     if (fire.textContent !== label) fire.textContent = label
   }
   // Return true only when the user has actually confirmed departure.
   function handle(k, value) {
+    endCloseup()
+    if (k === 'skip') return
     const i = Number(value),
       state = store.state,
       d = state.pot
@@ -99,7 +127,9 @@ export function createShop(store, audio, time) {
       case 'buy': {
         const lv = state.levels[i]
         if (!buy(state, i, slot)) return
-        toast(lv ? `${tools[i][0]} 升至 Lv.${lv + 1}` : `${tools[i][0]} 已装入${slot ? '右' : '左'}手`)
+        toast(
+          lv ? `${tools[i][0]} 升至 Lv.${lv + 1}` : `${tools[i][0]} 已装入${slot ? '右' : '左'}手`,
+        )
         audio.play(8, 'all', 0.81, 0.83)
         break
       }
@@ -154,20 +184,21 @@ export function createShop(store, audio, time) {
         const amount = deliver(state, i)
         if (!amount) return
         const level = rank(state.stars)
-        time.servedAt = time.clock
-        time.servedGuest = state.guest
+        present(d, guest(state))
         audio.chime()
         store.save()
         show()
         const receipt = `预订送达 · ＋${amount} 金币　口碑 ★ ${state.stars}`
         if (level === before) return toast(receipt)
-        return dialog(
+        dialog(
           receipt,
           signs[level],
           `<p>${awards[level]}。</p>
           ${level === 3 ? `<p>你用 ${state.plays} 夜赢得了南山金匾！夜市常开，继续挑战御宴与全菜谱。</p>` : ''}
           ${button('close', '继续营业', 'main')}`,
         )
+        $('.dialog').classList.add('promotion')
+        return
       }
       case 'taste': {
         const result = taste(state)
@@ -189,12 +220,14 @@ export function createShop(store, audio, time) {
       }
       case 'sell': {
         const oldParts = state.parts
+        const diner = guest(state)
         const amount = sell(state)
         if (!amount) return
-        time.servedAt = time.clock
-        time.servedGuest = state.guest - 1
+        present(d, diner)
         audio.play(8)
-        toast('已上菜　＋' + amount + ' 金币' + (state.parts > oldParts ? '　好评奖励 +1 零件' : ''))
+        toast(
+          '已上菜　＋' + amount + ' 金币' + (state.parts > oldParts ? '　好评奖励 +1 零件' : ''),
+        )
         break
       }
       default:
@@ -203,5 +236,5 @@ export function createShop(store, audio, time) {
     store.save()
     show()
   }
-  return { show, handle, reset, tick }
+  return { show, handle, reset, tick, endCloseup }
 }

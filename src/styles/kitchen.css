@@ -45,12 +45,73 @@
   box-shadow: 0 13px 36px #04090d54;
 }
 .panel {
-  width: 29%;
+  width: min(25%, 372px);
   display: flex;
   flex-direction: column;
   gap: 12px;
   max-height: 100%;
   overflow: auto;
+  background: linear-gradient(160deg, #291c19f5, #140f11f0 64%, #171519ed);
+  border: 1px solid #e6b87161;
+  border-top: 3px solid #e7af62;
+  border-radius: 6px;
+  transition:
+    opacity 0.24s,
+    transform 0.32s;
+}
+.center .skip {
+  display: none;
+  position: fixed;
+  right: 4vw;
+  bottom: 5vh;
+  background: #211611de;
+  pointer-events: auto;
+  z-index: 1;
+}
+.closeup .skip {
+  display: block;
+}
+.closeup .panel,
+.closeup .speech,
+.closeup .buff {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.closeup .panel:first-child {
+  transform: translateX(-65%);
+}
+.closeup .panel:last-child {
+  transform: translateX(65%);
+}
+.closeup .screen {
+  background: none;
+}
+.closeup ~ #toast {
+  bottom: 4%;
+}
+.closeup ~ #modal:has(.promotion) {
+  place-items: end center;
+  background: none;
+}
+.promotion {
+  border: 1px solid var(--amber);
+  padding: 12px 18px;
+}
+.promotion p {
+  margin: 5px 0;
+}
+.icon.produce {
+  display: inline-block;
+  aspect-ratio: 1;
+}
+.bowl {
+  width: min(160px, 80%);
+  margin: 0 auto 12px;
+  aspect-ratio: 404/306;
+  background: var(--dishes) no-repeat;
+  background-size: 700% 300%;
+  filter: drop-shadow(0 8px 5px #090505ad);
 }
 .scroll {
   overflow: auto;

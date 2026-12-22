@@ -1,10 +1,8 @@
 import * as T from 'three'
 import { shadow, group, point } from './primitives.js'
-import { monster, pose } from '../characters/rig.js'
+import { monster, pose } from './painted.js'
 import { dayScene } from './day.js'
 import { nightScene } from './night.js'
-import { guest } from '../game/economy.js'
-import { rank } from '../game/market.js'
 import { showcase } from './showcase.js'
 export function createWorld(scene, fx, settings) {
   const preview = showcase()
@@ -16,7 +14,7 @@ export function createWorld(scene, fx, settings) {
   })
   const camera = new T.PerspectiveCamera(55, 1, 0.035, 170)
   camera.rotation.order = 'YXZ'
-  const alley = nightScene(),
+  const alley = nightScene(render),
     day = dayScene(),
     intro = group(alley.scene)
   function cast(id, x, z, size, yaw) {
@@ -57,7 +55,8 @@ export function createWorld(scene, fx, settings) {
     ctx.clearRect(0, 0, innerWidth, innerHeight)
     if (mode === 'hunt') lens(camera.aspect < 0.8 ? 82 : 69)
   }
-  function draw(mode, state, { clock, cookedAt, servedAt, servedGuest, preview: chosen }) {
+  function draw(mode, state, time) {
+    const { clock } = time
     const narrow = camera.aspect < 0.8
     intro.visible = mode === 'title'
     if (mode === 'title') {
@@ -81,37 +80,10 @@ export function createWorld(scene, fx, settings) {
     } else if (mode === 'day') {
       const host = document.querySelector('#model')
       if (host) preview(host, clock)
-      lens(narrow ? 62 : 50)
-      camera.position.set(0, narrow ? 2.22 : 2.49, narrow ? 3.3 : 2.98)
-      camera.lookAt(0, narrow ? 0.73 : 1.675, 0)
-      const elapsed = clock - servedAt,
-        serving = elapsed < 1
-      const level = rank(state.stars)
-      day.plaques.forEach((plaque, i) => {
-        plaque.visible = i === level
-      })
-      day.animate(clock, state.pot || chosen, clock - cookedAt, elapsed)
-      day.guests.forEach((m, i) => {
-        const count = day.guests.length
-        m.visible = i === (serving ? servedGuest % count : guest(state))
-        m.position.y = 0.061 + 0.021 * Math.sin(clock * 2)
-        m.rotation.z = 0.017 * Math.sin(clock * 1.5)
-        m.position.x = serving ? 0 : Math.max(0, 1.27 - elapsed) * 4
-        m.rotation.x = serving ? 0.07 * Math.sin(elapsed * 9) : 0
-        const face = m.getObjectByName('face')
-        face.rotation.y = 0.082 * Math.sin(clock * 1.57 + i)
-        face.rotation.x = serving
-          ? 0.15 * Math.sin(elapsed * Math.PI)
-          : -0.103 + 0.023 * Math.sin(clock * 2.5)
-      })
-      day.steam.forEach((m, i) => {
-        let u = (clock * 0.5 + i / 9) % 1
-        m.position.set(0.15 * Math.sin(i * 7 + clock) + u * 0.115, 1.414 + u * 0.624, 0.606)
-        m.scale.setScalar(0.16 + 0.28 * u)
-      })
+      return day(ctx, state, time)
     }
-    alley.rain.position.set(camera.position.x, -(clock * 8) % 11, camera.position.z)
-    render.render(mode === 'day' ? day.scene : alley.scene, camera)
+    alley.update(camera, clock, settings.quality)
+    render.render(alley.scene, camera)
   }
   return { scene, ctx, camera, alley, beginFrame, draw, resize }
 }

@@ -10,6 +10,7 @@
     "build": "node scripts/build.mjs",
     "build:slice": "node scripts/build.mjs --slice",
     "test:slice": "npm run build:slice && node test/slice.mjs",
+    "test:art": "npm run build && node test/art.mjs",
     "test": "npm run build && node --test test/game.test.mjs",
     "test:browser": "npm run build && node test/browser.mjs && node test/progression.mjs"
   },

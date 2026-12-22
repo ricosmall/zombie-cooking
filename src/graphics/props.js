@@ -5,7 +5,6 @@ import {
   ball,
   box,
   path,
-  stroke,
   cone,
   ring,
   leaf,
@@ -23,7 +22,7 @@ const walnut = 0x773d23,
   silver = 0xb8c9ca
 const models = new Map()
 export const colors = [0xe8c383, 0x92da4c, 0xf64523, 0xff8821, 0x9c62ed, 0xffbf25]
-// All props use the same smooth normals and material batches as the character rigs.
+// Build props in bind space before batching by surface finish.
 export function solid(g) {
   g.updateMatrixWorld(true)
   return bakePart(g, 1, V())
@@ -90,143 +89,6 @@ function leaves(g, y, size, n = 6) {
     l.scale.setScalar(size)
   }
 }
-export function food(id) {
-  return cached('produce' + id, (g) => {
-    if (id === 0) {
-      turned(g, 0xffe1a6, [
-        [0, 0],
-        [0.136, 0.02],
-        [0.153, 0.112],
-        [0.106, 0.307],
-        [0.079, 0.414],
-        [0.19, 0.437],
-        [0, 0.459],
-      ])
-      turned(g, 0xad5024, [
-        [0, 0.45],
-        [0.315, 0.426],
-        [0.355, 0.469],
-        [0.31, 0.592],
-        [0.233, 0.676],
-        [0.134, 0.718],
-        [0, 0.735],
-      ])
-      for (let i = 0; i < 16; i++) {
-        const a = (i * PI) / 8
-        stroke(
-          g,
-          0xf5bb6c,
-          [
-            [0.088 * cos(a), 0.395, 0.088 * sin(a)],
-            [0.307 * cos(a), 0.432, 0.307 * sin(a)],
-          ],
-          0.009,
-        )
-      }
-      for (let i = 0; i < 3; i++) {
-        const cut = ball(g, cream, 0, 0.724, 0, 0.186, 0.018, 0.027)
-        cut.rotation.y = (i * PI) / 3
-      }
-    } else if (id === 1) {
-      ball(g, 0xf0f0a5, 0, 0.174, 0, 0.156, 0.167, 0.147)
-      for (let j = 0; j < 9; j++) {
-        const a = (j * TURN) / 9,
-          s = j % 2 ? 0.215 : 0.374
-        const plant = group(g)
-        plant.rotation.y = a
-        leaf(plant, 0, 0.066, 0, s - 0.1, s, 0.145, j % 2 ? 0.71 : 0.5, j % 2 ? 0x88cb2f : 0x44a34a)
-        path(
-          plant,
-          0xe5efa6,
-          [
-            [0, 0.05, 0],
-            [0.034, 0.16, 0.128],
-            [0.086, 0.331, 0.166],
-          ],
-          0.037,
-        )
-      }
-    } else if (id === 2) {
-      for (let j = 0; j < 6; j++)
-        ball(
-          g,
-          colors[id],
-          0.131 * cos((j * PI) / 3),
-          0.298,
-          0.131 * sin((j * PI) / 3),
-          0.232,
-          0.281,
-          0.232,
-          'wet',
-        )
-      leaves(g, 0.547, 0.81)
-      cone(g, 0x427b24, 0, 0.613, 0, 0.03, 0.19, 0.023)
-    } else if (id === 3) {
-      turned(g, colors[id], [
-        [0, 0],
-        [0.063, 0.128],
-        [0.177, 0.434],
-        [0.196, 0.54],
-        [0.134, 0.61],
-        [0, 0.62],
-      ])
-      for (let j = 0; j < 4; j++)
-        band(g, 0xd96018, 0, 0.202 + j * 0.087, 0, 0.089 + j * 0.031, 0.009, 'satin')
-      leaves(g, 0.589, 0.955)
-    } else if (id === 4) {
-      turned(g, 0x8748b4, [
-        [0, 0],
-        [0.181, 0.028],
-        [0.266, 0.134],
-        [0.275, 0.269],
-        [0.211, 0.427],
-        [0.16, 0.568],
-        [0.075, 0.624],
-        [0, 0.623],
-      ])
-      leaves(g, 0.596, 0.7)
-      stroke(
-        g,
-        0x327435,
-        [
-          [0, 0.562, 0],
-          [0.047, 0.74, 0],
-          [0.121, 0.812, 0],
-        ],
-        0.047,
-      )
-      ball(g, 0xd395fc, 0.082, 0.354, 0.222, 0.027, 0.084, 0.021)
-    } else {
-      for (let i = 0; i < 9; i++)
-        ball(
-          g,
-          i % 2 ? 0xffbc3d : 0xff942b,
-          0.223 * sin((i * TURN) / 9),
-          0.337,
-          0.223 * cos((i * TURN) / 9),
-          0.181,
-          0.328,
-          0.181,
-          'wet',
-        )
-      band(g, 0xffdf52, 0, 0.354, 0, 0.409, 0.014, 'lit')
-      for (let i = 0; i < 6; i++)
-        cone(
-          g,
-          gold,
-          0.179 * cos((i * PI) / 3),
-          0.71,
-          0.179 * sin((i * PI) / 3),
-          0.083,
-          0.255,
-          0.003,
-          'metal',
-        )
-      band(g, gold, 0, 0.636, 0, 0.204, 0.037)
-      glow(g, 0xffbf31, 0, 0.664, 0, 0.95, 0.51)
-    }
-  })
-}
 function basket(g, trim) {
   turned(g, 0x794024, [
     [0, -0.072],
@@ -253,7 +115,8 @@ function basket(g, trim) {
     })
     path(g, 0xde9d55, pts, 0.0071)
   }
-  for (let h of [0.18, 0.198]) band(g, h === 0.18 ? leather : 0xe1a252, 0, h, 0, 0.205, 0.012, 'cloth')
+  for (let h of [0.18, 0.198])
+    band(g, h === 0.18 ? leather : 0xe1a252, 0, h, 0, 0.205, 0.012, 'cloth')
   for (let s of [-1, 1]) {
     const arch = Array.from({ length: 51 }, (_, i) => [
       0.201 * cos((i * PI) / 50),
@@ -387,7 +250,8 @@ function makeGear(g, id, trim) {
     box(g, 0xd8ecfa, 0, 0.296, 0, 0.131, 0.291, 0.031, 0.015, 'metal')
     box(g, 0x98acba, 0.02, 0.298, 0.015, 0.091, 0.251, 0.005, 0.002, 'metal')
     for (let j = 0; j < 5; j++)
-      box(g, 0x606e78, 0.034, 0.232 + j * 0.032, 0.021, 0.017, 0.019, 0.006, 0.003).rotation.z = 0.75
+      box(g, 0x606e78, 0.034, 0.232 + j * 0.032, 0.021, 0.017, 0.019, 0.006, 0.003).rotation.z =
+        0.75
     ring(g, ink, -0.015, 0.396, 0.021, 0.019, 0.005)
     emblem(g, trim, 0, 0.099, 0.039, 0.59)
   } else if (id === 4) {
@@ -478,7 +342,16 @@ function makeGear(g, id, trim) {
     grip(g, 0.021, 0.033, trim)
     cone(g, steel, 0, 0.296, 0, 0.059, 0.22, 0.077, 'metal')
     for (let j = 0; j < 7; j++)
-      band(g, j % 2 ? 0xbc79ff : trim, 0, 0.231 + j * 0.028, 0, 0.092, 0.012, j % 2 ? 'lit' : 'metal')
+      band(
+        g,
+        j % 2 ? 0xbc79ff : trim,
+        0,
+        0.231 + j * 0.028,
+        0,
+        0.092,
+        0.012,
+        j % 2 ? 'lit' : 'metal',
+      )
     for (let j = 0; j < 3; j++)
       ring(g, j === 1 ? trim : silver, 0, 0.536, 0, 0.144, 0.012, 'metal').rotation.y = (j * PI) / 3
     ball(g, 0xd895ff, 0, 0.534, 0, 0.081, 0.081, 0.081, 'lit')

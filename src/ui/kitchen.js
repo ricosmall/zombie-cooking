@@ -1,7 +1,7 @@
 import { ingredients, tiers, inks, traits, customers } from '../game/catalog.js'
 import { benefit, cook, effect } from '../game/recipes.js'
 import { price, isFav, guest, favorite } from '../game/economy.js'
-import { icon, stamp } from './icons.js'
+import { icon, stamp, bowl } from './icons.js'
 import { workshop } from './workshop.js'
 import { departure, reservations, packing } from './market.js'
 import { bookings, matches, meals, rank, signs } from '../game/market.js'
@@ -29,6 +29,7 @@ export function dayMarkup(state, tab, selection, slot, focused) {
  <div class="stock scroll">${state.bag.map((a, i) => button(`pick:${i}`, item(a) + (a.trait === 5 ? '<small>回收</small>' : selection.includes(i) ? '✓' : '+'), selection.includes(i) ? 'picked' : '', !!d && a.trait !== 5)).join('') || '<p class="muted">还没有食材。入夜去市场采集松茸、青菜，或击败植物丧尸。</p>'}</div>
  <small>${d ? '先处理锅里的菜。' : '点选两份食材下锅，再点一次可撤下。'}<br>投其所好 ${state.favorites % 3}/3 · 每 3 碗得 1 零件。</small></section>
  <div class="center"><div class="speech"><small>${customers[guest(state)]}　/　加价 50%</small><br>“有${ingredients[favorite(state)]}做的菜吗？”</div>
+ ${button('skip', '跳过特写　›', 'skip')}
  <div class="buff"><span class="amber">下一夜　</span>${bonuses()}${state.meal ? ' · ' + meals[state.meal].name : ''}<br>
  <small>明日 ${tomorrow.title} · 可留 ${tomorrow.recipe}</small></div></div>
  <section class="panel">
@@ -56,7 +57,7 @@ export function dayMarkup(state, tab, selection, slot, focused) {
       bases = new Set(list.map((d) => d.i * 10 + d.j))
     return `<section class="workshop"><div class="spread"><h2>试菜手记</h2><span>配方 ${bases.size} / 21　·　风味 ${list.length}</span></div>
  <small>首次试吃后才会记录。食材稀有度会提高售价和正面效果，以下为最近一次试吃的结果。</small>
- <div class="book scroll">${list.map((d) => `<div>${icon(d.i + 10)} ${icon(d.j + 10)}<h3 class="amber">${d.title}</h3>${ingredients[d.i]} ＋ ${ingredients[d.j]}<br><small>${benefit(d)}　·　${d.price ? d.price + ' 金币' : '不可出售'}</small></div>`).join('') || '<div>没有尝过的料理。<br>第一次开火时，所有配方都藏在问号后面。</div>'}</div>
+ <div class="book scroll">${list.map((d) => `<div>${bowl(d)}<h3 class="amber">${d.title}</h3>${ingredients[d.i]} ＋ ${ingredients[d.j]}<br><small>${benefit(d)}　·　${d.price ? d.price + ' 金币' : '不可出售'}</small></div>`).join('') || '<div>没有尝过的料理。<br>第一次开火时，所有配方都藏在问号后面。</div>'}</div>
  <div class="muted">委托 ${state.completed}　·　最远 ${state.record} 米　·　售出 ${state.sales} 碗　·　击杀 ${state.slain}　·　讨伐金瓜王 ${state.boss} 次</div></section>`
   }
   return `<section class="screen">

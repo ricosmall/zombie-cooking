@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { group } from '../graphics/primitives.js'
-const { sin, cos, PI } = Math,
+const { sin, PI } = Math,
   V = (x, y, z) => new T.Vector3(x, y, z)
 const cream = 0xffeac1,
   ink = 0x241a27,
@@ -108,10 +108,6 @@ function path(g, c, pts, width, finish) {
     finish,
   )
 }
-function stroke(g, c, pts, w, finish) {
-  for (let p of [pts[0], pts.at(-1)]) ball(g, c, ...p, w, w, w, finish)
-  return path(g, c, pts, w, finish)
-}
 function leaf(g, x, y, z, yaw, len, width, lift, c) {
   const obj = group(g, x, y, z)
   obj.rotation.y = yaw
@@ -128,7 +124,11 @@ function leaf(g, x, y, z, yaw, len, width, lift, c) {
     vein.push([dx, dy + 0.005, dz])
     for (let i = -2; i <= 2; i++) {
       const v = i / 2
-      coords.push(dx + v * width * s, dy - 0.24 * width * Math.abs(v) * s + v * 0.048 * sin(5 * u), dz)
+      coords.push(
+        dx + v * width * s,
+        dy - 0.24 * width * Math.abs(v) * s + v * 0.048 * sin(5 * u),
+        dz,
+      )
       uv.push((v + 1) / 2, u)
       if (j && i > -2) {
         const k = j * 5 + i + 2
@@ -146,77 +146,7 @@ function leaf(g, x, y, z, yaw, len, width, lift, c) {
   path(obj, 0xa0bd4d, vein.slice(0, 11), 0.012)
   return obj
 }
-function mushroom(g, x, y, z, s, angle = 0) {
-  const cap = group(g, x, y, z)
-  cap.scale.setScalar(s)
-  cap.rotation.z = angle
-  cone(cap, cream, 0, 0.096, 0, 0.054, 0.219, 0.039)
-  ball(cap, 0xa5f4cf, 0, 0.21, 0, 0.138, 0.037, 0.138, 'lit')
-  ball(cap, 0x107965, 0, 0.263, 0, 0.157, 0.095, 0.157, 'wet')
-  for (let j = 0; j < 6; j++)
-    ball(
-      cap,
-      0xb9ffbf,
-      0.118 * cos(j * 1.047),
-      0.321,
-      0.118 * sin(j * 1.047),
-      0.018,
-      0.014,
-      0.018,
-      'lit',
-    )
-  ball(cap, cream, 0, 0.351, 0, 0.031, 0.012, 0.031)
-}
-function boots(g, x, cloth, leather, trim, short = false) {
-  for (let i of [-1, 1]) {
-    let leg = group(g, i * x, 0, i === 1 ? 0.05 : -0.06)
-    leg.rotation.y = i * 0.17
-    ball(leg, cloth, 0, 0.59, 0, 0.192, 0.39, 0.19, 'cloth')
-    ball(leg, leather, 0, 0.32, 0.018, 0.207, 0.245, 0.214)
-    box(leg, leather, 0, 0.218, 0.103, 0.445, 0.331, 0.669, 0.156)
-    box(leg, 0x251c23, 0, 0.08, 0.103, 0.466, 0.134, 0.68, 0.062)
-    box(leg, trim, 0, 0.143, 0.114, 0.461, 0.054, 0.676, 0.026)
-    for (let j = 0; j < 3; j++) box(leg, 0x211926, 0, 0.041, -0.1 + j * 0.202, 0.427, 0.08, 0.107, 0.017)
-    for (let j = 0; j < 2; j++)
-      stroke(
-        leg,
-        trim,
-        [
-          [-0.13, 0.36, 0.17 + j * 0.075],
-          [0, 0.389, 0.193 + j * 0.075],
-          [0.13, 0.36, 0.17 + j * 0.075],
-        ],
-        0.013,
-      )
-    ring(leg, trim, 0, 0.464, 0, 0.184, 0.022).rotation.x = PI / 2
-    if (!short) box(leg, brass, i * 0.185, 0.386, 0, 0.044, 0.09, 0.122, 0.018, 'metal')
-  }
-}
 function stud(g, x, y, z, r = 0.036, c = gold) {
   ball(g, c, x, y, z, r, r, r * 0.61, 'metal')
 }
-function badge(g, x, y, z, s, color) {
-  const b = group(g, x, y, z)
-  b.scale.setScalar(s)
-  ball(b, color, 0, 0, 0, 0.14, 0.142, 0.053)
-  box(b, cream, 0, 0, 0.057, 0.17, 0.053, 0.028)
-  box(b, cream, 0, 0, 0.057, 0.053, 0.17, 0.028)
-}
-export {
-  ball,
-  box,
-  path,
-  stroke,
-  cone,
-  ring,
-  leaf,
-  mushroom,
-  boots,
-  stud,
-  badge,
-  add,
-  cream,
-  ink,
-  gold,
-  brass,
-}
+export { ball, box, path, cone, ring, leaf, stud, cream, ink, gold, brass }

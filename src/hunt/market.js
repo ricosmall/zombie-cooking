@@ -1,10 +1,26 @@
 import { bookings, hold, meals, rank } from '../game/market.js'
 import { ingredients } from '../game/catalog.js'
-import { V, group, box, glow, orb, sign } from '../graphics/primitives.js'
+import { V, group, box, glow, orb, sign, mesh, quad, texture } from '../graphics/primitives.js'
+import { MeshBasicMaterial } from 'three'
+import { plates } from '../slice/plates.js'
 import { range } from './space.js'
 import { ring, waveFX } from './effects.js'
 
 const radius = 3.65
+const stalls = []
+function shopfront(root, b) {
+  const side = b.index ? 1 : -1
+  // These storefronts move with the reservation coordinates, on the far
+  // side of the curb. Only the temporary objective ring disappears on capture.
+  stalls[b.index] ??= new MeshBasicMaterial({
+    map: texture(512, 608, (g) => {
+      g.drawImage(plates.alley, b.index ? 870 : 35, 104, b.index ? 404 : 425, 454, 0, 0, 512, 608)
+    }),
+  })
+  mesh(root, quad, stalls[b.index], side * 5.95, 1.96, 0, 4.55, 3.91, 1).rotateY(
+    (-side * Math.PI) / 2,
+  )
+}
 
 export function lightStalls(run) {
   run.meal = run.state.meal
@@ -17,6 +33,7 @@ export function lightStalls(run) {
   run.stalls = bookings(run.state.day).map((b) => {
     const color = b.index ? 0xff7337 : 0x4bffce
     const root = group(run.root, b.x, 0, b.z)
+    shopfront(root, b)
     const beacon = group(root)
     ring(beacon, V(), radius, color)
     for (const s of [-1, 1]) {

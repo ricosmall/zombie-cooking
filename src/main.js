@@ -8,17 +8,19 @@ import { $, modal, ui, hud, dialog, button } from './ui/dom.js'
 import { titleMarkup, help, options, menu, pauseDialog, resultDialog } from './ui/menus.js'
 import { createShop } from './ui/shop.js'
 import { bindEvents } from './ui/events.js'
+import { artReady } from './graphics/art.js'
 
 const store = createSaveStore()
 const { settings } = store
 const audio = createAudio(settings)
-const world = createWorld($('#scene'), $('#effects'), settings)
+let world
 const time = { clock: 0, cookedAt: -5, servedAt: -5 }
 const shop = createShop(store, audio, time)
 let mode = 'title',
   session
 
 function title() {
+  shop.endCloseup()
   mode = 'title'
   modal.innerHTML = ''
   hud.hidden = true
@@ -127,8 +129,7 @@ function action(raw) {
   }
 }
 
-bindEvents({ action, pause, resume, getMode: () => mode, getSession: () => session })
-let last = performance.now()
+let last
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
@@ -138,12 +139,20 @@ function frame(now) {
     if (mode === 'hunt') session.update(dt)
     if (mode === 'day') {
       shop.tick()
-      const speech = $('.speech')
-      if (speech) speech.style.visibility = time.clock - time.servedAt < 1 ? 'hidden' : 'visible'
     }
     world.draw(mode, store.state, time)
   }
   requestAnimationFrame(frame)
 }
-title()
-requestAnimationFrame(frame)
+artReady
+  .then(() => {
+    world = createWorld($('#scene'), $('#effects'), settings)
+    bindEvents({ action, pause, resume, getMode: () => mode, getSession: () => session })
+    title()
+    last = performance.now()
+    requestAnimationFrame(frame)
+  })
+  .catch((error) => {
+    if ($('#ui p')) $('#ui p').textContent = '初始化失败，请用支持 WebGL 2 的新版浏览器重新打开。'
+    console.error(error)
+  })
